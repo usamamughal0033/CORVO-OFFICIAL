@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CORVO Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="assets/img/logos/corvo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/admin.css?v=2">
+</head>
+<body>
+
+<!-- Connect: the admin saves straight to GitHub with a personal access token. -->
+<section class="login" id="login" hidden>
+  <div class="login-box">
+    <h1><img src="assets/img/logos/corvo.png" alt=""> CORVO Admin</h1>
+    <p>Paste your GitHub access token to manage products. It stays in this browser only.</p>
+    <form id="loginForm">
+      <label>GitHub token<input id="token" type="password" autocomplete="off" spellcheck="false" required></label>
+      <label class="check"><input id="remember" type="checkbox" checked> Remember on this device</label>
+      <button class="btn solid" type="submit">Connect</button>
+      <p class="err" id="loginErr" hidden></p>
+    </form>
+    <details class="help">
+      <summary>How do I get a token?</summary>
+      <ol>
+        <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a> (signed in as usamamughal0033).</li>
+        <li>Name it "CORVO admin" and pick an expiry (for example 1 year).</li>
+        <li>Repository access: <b>Only select repositories</b> → <b>CORVO-OFFICIAL</b>.</li>
+        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+        <li>Generate the token, copy it and paste it above.</li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<section class="app" id="app" hidden>
+  <header class="top">
+    <a class="brand" href="index.html" title="Open the store"><img src="assets/img/logos/corvo.png" alt=""><span>CORVO</span> <small>Admin</small></a>
+    <nav class="tabs" id="tabs">
+      <button data-tab="products" class="on">Products</button>
+      <button data-tab="covers">Category covers</button>
+    </nav>
+    <div class="top-actions">
+      <span class="status" id="status"></span>
+      <button class="btn solid" id="publish" disabled>Publish changes</button>
+      <button class="btn ghost" id="logout" title="Forget the token on this device">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane" id="pane-products">
+      <div class="toolbar">
+        <div class="chips" id="catChips"></div>
+        <input class="search" id="search" type="search" placeholder="Search name or code">
+        <button class="btn solid" id="newProduct">+ New product</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="pane" id="pane-covers" hidden>
+      <p class="hint">Pick up to 3 photos per category for the Categories carousel. Tap a photo below to add it; the order you add them is the order they show. With none picked, the newest pieces are used.</p>
+      <div id="covers"></div>
+    </section>
+  </main>
+</section>
+
+<!-- Product editor -->
+<div class="editor" id="editor" hidden>
+  <div class="editor-bg" data-close></div>
+  <form class="editor-box" id="editForm" novalidate>
+    <header class="editor-head">
+      <h2 id="edTitle">Edit product</h2>
+      <button type="button" class="x" data-close aria-label="Close">✕</button>
+    </header>
+    <div class="editor-body">
+      <div class="row two">
+        <label>Category<select id="edCat"></select></label>
+        <label>Product code<input id="edId" readonly></label>
+      </div>
+      <label>Product name *<input id="edName" required></label>
+      <div class="row three">
+        <label>Price (Rs)<input id="edPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        <label>Stock<select id="edSold"><option value="no">In stock</option><option value="yes">Sold</option></select></label>
+        <label>Drop month<input id="edDrop" type="month"></label>
+      </div>
+
+      <h3>Details</h3>
+      <div class="row two" id="edFields"></div>
+      <label>Description <small>(shown under the details, without a heading)</small><textarea id="edNote" rows="4"></textarea></label>
+
+      <h3>Photos <small>The first photo is the main one on the store.</small></h3>
+      <div class="photos" id="edPhotos"></div>
+      <label class="upload btn ghost">+ Add photos<input id="edUpload" type="file" accept="image/*" multiple hidden></label>
+      <p class="err" id="edErr" hidden></p>
+    </div>
+    <footer class="editor-foot">
+      <button type="button" class="btn danger" id="edDelete">Delete product</button>
+      <span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Cancel</button>
+      <button type="submit" class="btn solid" id="edSave">Save</button>
+    </footer>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="assets/js/admin.js?v=3"></script>
+</body>
+</html>

@@ -10,13 +10,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=73">
+<link rel="stylesheet" href="assets/css/style.css?v=76">
 </head>
 <body data-page="shop">
 <main class="shop">
   <!-- One-line header: bold title, category links, count. -->
   <header class="shop-top">
-    <h1 class="shop-title"><img class="badge" id="shopBadge" src="assets/img/logos/corvo.png" alt=""><span id="shopTitle">All Drops</span></h1>
+    <h1 class="shop-title"><a href="index.html" class="home-crow" aria-label="CORVO home"><img class="badge" id="shopBadge" src="assets/img/logos/corvo.png" alt=""></a><span id="shopTitle">All Drops</span></h1>
     <nav class="chips" id="chips" aria-label="Categories"></nav>
     <p class="shop-count"><b id="shopCount"></b></p>
   </header>
@@ -35,11 +35,7 @@
       <p class="m-cat" id="mCat"></p>
       <h2 class="m-name" id="mName"></h2>
       <p class="m-price" id="mPrice"></p>
-      <dl class="m-specs">
-        <dt>Size</dt><dd id="mSize"></dd>
-        <dt>Condition</dt><dd id="mCond"></dd>
-        <dt>Stock</dt><dd>One of one</dd>
-      </dl>
+      <dl class="m-specs" id="mSpecs"></dl>
       <p class="m-note" id="mNote"></p>
       <div class="m-actions">
         <button class="btn solid" id="mAdd"><span class="split">Add to cart</span><span>+</span></button>
@@ -49,8 +45,8 @@
     </div>
   </div>
 </div>
-<script src="assets/js/config.js?v=73"></script>
-<script src="assets/js/products.js?v=73"></script>
-<script src="assets/js/main.js?v=73"></script>
+<script src="assets/js/config.js?v=76"></script>
+<script src="assets/js/products.js?v=76"></script>
+<script src="assets/js/main.js?v=76"></script>
 </body>
 </html>

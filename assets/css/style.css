@@ -104,13 +104,19 @@ body[data-page="home"] { padding-top: 100vh; }
   content: ""; position: absolute; left: 50%; bottom: -9px; width: 7px; height: 7px; margin-left: -3.5px;
   border-radius: 50%; pointer-events: none;
 }
-[data-page="home"] .nav .on-string::after { background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, 0.7); transition: box-shadow .35s, transform .35s; }
+/* The bead is part of the link: a transparent border widens the tap area to 27px around the 7px dot. */
+[data-page="home"] .nav .on-string::after {
+  background: #fff; background-clip: padding-box; border: 10px solid transparent; box-sizing: content-box;
+  bottom: -19px; margin-left: -13.5px; pointer-events: auto; cursor: pointer;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.7) inset; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+  transition: filter .35s, transform .35s;
+}
 [data-page="home"] .nav .on-string::before { border: 1px solid rgba(255, 255, 255, 0.7); animation: ring 2.6s ease-out infinite; }
 [data-page="home"] .nav .on-string:nth-child(4)::before { animation-delay: .65s; }
 [data-page="home"] .nav .on-string:nth-child(5)::before { animation-delay: 1.3s; }
 [data-page="home"] .nav .on-string:hover .split { transform: translateY(-4px); }
 [data-page="home"] .nav .on-string:hover { text-shadow: 0 0 16px rgba(255, 255, 255, 0.6); }
-[data-page="home"] .nav .on-string:hover::after { transform: scale(1.35); box-shadow: 0 0 14px rgba(255, 255, 255, 1); }
+[data-page="home"] .nav .on-string:hover::after { transform: scale(1.35); filter: drop-shadow(0 0 8px rgba(255, 255, 255, 1)); }
 @keyframes ring { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(3.6); opacity: 0; } }
 [data-page="home"] .nav-logo .logo { font-size: 28px; }
 .home-corner { position: fixed; z-index: 40; font-size: 14px; line-height: 1.5; mix-blend-mode: difference; }
@@ -150,6 +156,34 @@ body[data-page="home"] { padding-top: 100vh; }
 .shop-top { display: flex; align-items: center; gap: 34px; padding: 4px 0 16px; border-bottom: 1px solid var(--line); }
 .shop-title { font-family: var(--logo); font-stretch: normal; font-weight: 800; font-size: 20px; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; white-space: nowrap; }
 .shop-title { display: inline-flex; align-items: center; gap: 10px; }
+.home-crow { display: inline-flex; flex: none; transition: transform .4s var(--out); }
+.home-crow:hover { transform: scale(1.08) rotate(-4deg); }
+.co-title { display: flex; align-items: center; gap: 14px; }
+
+/* Drops page: one header per monthly drop, spanning the whole grid. */
+.drop-head {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line); opacity: 0; transition: opacity .7s var(--out);
+}
+.wall.in .drop-head { opacity: 1; }
+.drop-head h2 { font-family: var(--logo); font-stretch: normal; font-weight: 800; font-size: clamp(20px, 2.4vw, 30px); line-height: 1; letter-spacing: .04em; }
+.drop-head h2 span { color: var(--dim); }
+.drop-season, .drop-count { font-size: 11px; color: var(--dim); }
+.drop-count { margin-left: auto; }
+.drop-head p { flex-basis: 100%; font-size: 13px; line-height: 1.6; text-transform: none; font-stretch: 100%; color: #cfcfcf; }
+.drop-head p a { text-decoration: underline; text-underline-offset: 3px; }
+.drop-head.soon { border-bottom-style: dashed; }
+.drop-head.soon .drop-count { color: #3ddc84; }
+
+/* Home: latest drop teaser (bottom-left corner; under the artwork on phones). */
+.home-drop {
+  position: absolute; left: 36px; top: calc(100vh - 92px); z-index: 40; display: flex; flex-direction: column; gap: 4px;
+  font-family: var(--f); font-stretch: normal; letter-spacing: .02em;
+}
+.home-drop small { font-size: 10px; color: var(--dim); }
+.home-drop strong { font-size: 14px; font-weight: 700; }
+.home-drop .split { align-self: inherit; font-size: 12px; padding-bottom: 3px; border-bottom: 1px solid currentColor; }
+.ready .home-drop { animation: fadeUp 1.2s var(--out) backwards .7s; }
 .ready .shop-title { animation: fadeUp 1.1s var(--out) backwards 0.2s; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 12px; }
 .chips button { position: relative; padding: 4px 0; }
@@ -428,7 +462,9 @@ button.btn { width: 100%; text-align: left; }
   .nav { padding: 0 18px; }
   .home-corner.br { right: 18px; bottom: 18px; }
   [data-page="home"] .nav > a:first-child { left: 18px; }
-  [data-page="home"] .nav .on-string { font-size: 9.5px; }
+  [data-page="home"] .nav .on-string { font-size: 10px; }
+  .home-drop { left: 0; right: 0; align-items: center; text-align: center; gap: 6px; }
+  .home-drop strong { font-size: 15px; }
   [data-page="home"] .nav-logo .logo { font-size: 18px; }
   [data-page="home"] .nav > a:last-child { right: 18px; }
   /* Phone nav: five items spread evenly with room between them; the small clock/year lines are dropped. */

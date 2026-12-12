@@ -10,8 +10,29 @@
   const catBySlug = (slug) => CATS.find((c) => c.slug === slug);
   // Products without their own price use the store's default price for now.
   PRODUCTS.forEach((p) => { if (p.price == null) p.price = C.defaultPrice; });
-  const price = (n) => `${C.currency}${n.toLocaleString("en-US")}`;
+  const price = (n) => `${C.currency} ${n.toLocaleString("en-US")}`;
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // size and condition live on the product itself; every other category field lives in product.details.
+  const fieldValue = (p, key) => (key === "size" || key === "condition" ? p[key] : (p.details || {})[key]) || "";
   const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+  // Drops: every product belongs to a monthly drop ("2026-11"). Months are grouped into
+  // Pakistan's seasons: winter Nov–Feb, spring Mar–Apr, summer May–Aug, autumn Sep–Oct.
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const dropKey = (p) => p.drop || "2026-10";
+  const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const dropName = (key) => `${MONTHS[Number(key.slice(5)) - 1]} Drop`;
+  const seasonOf = (key) => {
+    const y = Number(key.slice(0, 4)), m = Number(key.slice(5));
+    if (m >= 11) return `Winter ${y}–${String(y + 1).slice(2)}`;
+    if (m <= 2) return `Winter ${y - 1}–${String(y).slice(2)}`;
+    if (m <= 4) return `Spring ${y}`;
+    return m <= 8 ? `Summer ${y}` : `Autumn ${y}`;
+  };
+  // Newest drop first; inside a drop the newest added piece first, then catalogue order.
+  const byNewest = (list) => list.map((p, i) => [p, i])
+    .sort(([a, i], [b, j]) => dropKey(b).localeCompare(dropKey(a)) || (b.added || "").localeCompare(a.added || "") || i - j)
+    .map(([p]) => p);
 
   // Placeholder photos until real product images are added.
   const placeholder = (kw, seed, w = 600, h = 800) =>
@@ -214,12 +235,29 @@
     const artImg = $("#pageArt img");
     // Where the two characters are (same 1600 × 899 scale); this band is scaled to span nearly the full width.
     const CHARS = { x: 80, y: 332, w: 1408, h: 466 };
+
+    // Latest drop teaser: under the artwork on phones, bottom-left corner on bigger screens.
+    const teaser = document.createElement("a");
+    teaser.className = "home-drop";
+    teaser.href = "shop.html";
+    const now = thisMonth();
+    const latest = byNewest(PRODUCTS).find((p) => !p.sold);
+    const live = PRODUCTS.some((p) => dropKey(p) === now);
+    teaser.innerHTML = live
+      ? `<small>${seasonOf(now)}</small><strong>${dropName(now)} is live</strong><span class="split">Shop the drop</span>`
+      : `<small>${seasonOf(now)}</small><strong>${dropName(now)} — dropping soon</strong>` +
+        (latest ? `<span class="split">Shop the ${dropName(dropKey(latest))}</span>` : "");
+    document.body.append(teaser);
+    teaser.querySelectorAll(".split").forEach(split);
+
     const placeOnString = () => {
       const iw = 1600, ih = 899;
-      const s = Math.min((innerWidth * 0.9) / CHARS.w, (innerHeight - 160) / CHARS.h);
+      // Phones: the characters fill the full width and sit a little higher, leaving room for the teaser below.
+      const s = Math.min((innerWidth * (mobile() ? 1 : 0.9)) / CHARS.w, (innerHeight - 160) / CHARS.h);
       const ox = innerWidth / 2 - (CHARS.x + CHARS.w / 2) * s;
-      const oy = innerHeight * 0.55 - (CHARS.y + CHARS.h / 2) * s; // from the top of the page
+      const oy = innerHeight * (mobile() ? 0.46 : 0.55) - (CHARS.y + CHARS.h / 2) * s; // from the top of the page
       Object.assign(artImg.style, { width: `${iw * s}px`, height: `${ih * s}px`, left: `${ox}px`, top: `${oy}px` });
+      teaser.style.top = mobile() ? `${oy + (CHARS.y + CHARS.h) * s + 48}px` : "";
       const r = nav.getBoundingClientRect();
       const box = { left: r.left, top: r.top + scrollY };
       // DROPS and CONTACT sit in the top corners; the nav itself stays centred for the words on the string.
@@ -256,7 +294,10 @@
       const a = document.createElement("a");
       a.className = "panel";
       a.href = `shop.html?c=${cat.slug}`;
-      const shots = PRODUCTS.filter((p) => p.cat === cat.slug && p.images.length).map((p) => p.images[0]);
+      // Covers picked in the admin panel; otherwise the main photo of each piece in the category.
+      const shots = cat.covers && cat.covers.length
+        ? cat.covers
+        : byNewest(PRODUCTS).filter((p) => p.cat === cat.slug && p.images.length).map((p) => p.images[0]);
       const cover = shots.length ? shots[Math.floor(i / CATS.length) % shots.length] : placeholder(cat.kw, seed, 500, 900);
       a.innerHTML = `${img(cover, cat.name, seed)}
         <span class="cap"><span>${cat.name}</span><span>${String(count).padStart(2, "0")} pcs</span></span>`;
@@ -358,17 +399,40 @@
       $("#shopTitle").textContent = cat ? cat.name : "All Drops";
       $("#shopCount").textContent = `${String(list.filter((p) => !p.sold).length).padStart(2, "0")} available`;
       chips.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.c === active));
-      wall.innerHTML = list
-        .map((p, i) => `
-          <div class="card ${p.sold ? "sold" : ""}" data-id="${p.id}" role="button" tabindex="0" style="--d:${(i % 12) * 45}ms">
-            <span class="card-img">${img(imagesFor(p)[0], p.name, hash(p.id))}${p.sold ? '<em class="tag">Sold</em>' : ""}</span>
-            <span class="card-cap"><span class="card-name">${p.name}</span>${p.price != null && !p.sold ? `<span class="card-price">${price(p.price)}</span>` : ""}</span>
-            <span class="card-meta"><span>${p.id}</span><span>${p.size || ""}</span></span>
-            ${p.sold ? "" : `<button class="quick-buy ${cart.has(p.id) ? "in" : ""}" data-add="${p.id}">${cart.has(p.id) ? "In cart ✓" : "Add to cart"}</button>`}
-          </div>`)
+      // A single category is one newest-first list; the monthly drop sections only show on All Drops.
+      if (cat) {
+        wall.innerHTML = byNewest(list).map(card).join("");
+        requestAnimationFrame(() => wall.classList.add("in"));
+        return;
+      }
+      // One section per monthly drop, newest first; the current month always shows, as "Dropping soon" if empty.
+      const groups = [];
+      byNewest(list).forEach((p) => {
+        const g = groups.find((x) => x.key === dropKey(p));
+        g ? g.items.push(p) : groups.push({ key: dropKey(p), items: [p] });
+      });
+      const now = thisMonth();
+      if (!groups.some((g) => g.key === now)) groups.unshift({ key: now, items: [] });
+      groups.sort((a, b) => b.key.localeCompare(a.key));
+      let i = 0;
+      wall.innerHTML = groups
+        .map((g) => `
+          <div class="drop-head ${g.items.length ? "" : "soon"}" id="drop-${g.key}">
+            <h2>${dropName(g.key)} <span>${g.key.slice(0, 4)}</span></h2>
+            <span class="drop-season">${seasonOf(g.key)}</span>
+            <span class="drop-count">${g.items.length ? `${String(g.items.length).padStart(2, "0")} pieces` : "Dropping soon"}</span>
+            ${g.items.length ? "" : `<p>New pieces land this month. Follow <a href="${C.instagram}" target="_blank" rel="noopener">${C.instagramHandle}</a> to see them first.</p>`}
+          </div>` + g.items.map((p) => card(p, i++)).join(""))
         .join("");
       requestAnimationFrame(() => wall.classList.add("in"));
     };
+    const card = (p, i) => `
+          <div class="card ${p.sold ? "sold" : ""}" data-id="${p.id}" role="button" tabindex="0" style="--d:${(i % 12) * 45}ms">
+            <span class="card-img">${img(imagesFor(p)[0], p.name, hash(p.id))}${p.sold ? '<em class="tag">Sold</em>' : ""}</span>
+            <span class="card-cap"><span class="card-name">${esc(p.name)}</span>${p.price != null && !p.sold ? `<span class="card-price">${price(p.price)}</span>` : ""}</span>
+            <span class="card-meta"><span>${p.id}</span><span>${esc(p.size)}</span></span>
+            ${p.sold ? "" : `<button class="quick-buy ${cart.has(p.id) ? "in" : ""}" data-add="${p.id}">${cart.has(p.id) ? "In cart ✓" : "Add to cart"}</button>`}
+          </div>`;
 
     chips.addEventListener("click", (e) => {
       const b = e.target.closest("button");
@@ -389,7 +453,7 @@
     let navY = innerHeight / 2;
     const followGap = () => {
       const rows = [];
-      wall.querySelectorAll(".card").forEach((c) => {
+      wall.querySelectorAll(".card, .drop-head").forEach((c) => {
         const r = c.getBoundingClientRect();
         const row = rows.find((x) => Math.abs(x.top - r.top) < 8);
         if (row) row.bottom = Math.max(row.bottom, r.bottom);
@@ -425,13 +489,10 @@
       $("#mCat").textContent = `${cat.name} — ${p.id}`;
       $("#mName").textContent = p.name;
       $("#mPrice").textContent = p.sold ? "Sold out" : price(p.price);
-      $("#mSize").textContent = p.size;
-      $("#mCond").textContent = p.condition;
-      // hide spec rows that have no value yet
-      [["#mSize", p.size], ["#mCond", p.condition]].forEach(([sel, v]) => {
-        $(sel).hidden = !v;
-        $(sel).previousElementSibling.hidden = !v;
-      });
+      // Detail rows come from the category's fields (Waist for bottoms, Metal for jewelry, …); empty ones are left out.
+      const specs = (cat.fields || []).map((f) => [f.label, fieldValue(p, f.key)]).filter(([, v]) => v);
+      specs.push(["Stock", p.sold ? "Sold" : "One of one"]);
+      $("#mSpecs").innerHTML = specs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
       $("#mNote").textContent = p.note || "";
       const wa = $("#mWa");
       wa.href = waLink(itemMessage(p));

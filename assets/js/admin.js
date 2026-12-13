@@ -78,6 +78,9 @@
   const byNewest = (list) => list.map((p, i) => [p, i])
     .sort(([a, i], [b, j]) => (b.drop || "").localeCompare(a.drop || "") || (b.added || "").localeCompare(a.added || "") || i - j)
     .map(([p]) => p);
+  // Photo framing set with the Fit tool: [zoom, x %, y %], applied the same way on the store.
+  const frameCss = (f) => (f ? `object-position:${f[1]}% ${f[2]}%;transform-origin:${f[1]}% ${f[2]}%;transform:scale(${f[0]})` : "");
+  const frameOf = (p, path) => (p.frames || {})[path];
   const nextId = (cat) => {
     const nums = catalog.products.filter((p) => p.id.startsWith(`${cat.prefix}-`)).map((p) => parseInt(p.id.split("-")[1], 10) || 0);
     return `${cat.prefix}-${String(Math.max(0, ...nums) + 1).padStart(3, "0")}`;
@@ -149,7 +152,7 @@
       (filter === "all" || p.cat === filter) && (!q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)));
     $("#grid").innerHTML = list.length ? list.map((p) => `
       <button class="tile" data-id="${p.id}">
-        <span class="tile-img">${p.images[0] ? `<img src="${esc(src(p.images[0]))}" alt="" loading="lazy">` : ""}
+        <span class="tile-img">${p.images[0] ? `<img src="${esc(src(p.images[0]))}" style="${frameCss(frameOf(p, p.images[0]))}" alt="" loading="lazy">` : ""}
           ${p.sold ? '<span class="badge">Sold</span>' : p.drop === thisMonth() ? '<span class="badge new">New</span>' : ""}
           ${changed.has(p.id) ? '<span class="badge changed">Edited</span>' : ""}</span>
         <b>${esc(p.name)}</b>
@@ -218,8 +221,9 @@
     $("#edPhotos").innerHTML = n ? draft.images.map((path, i) => `
       <div class="photo ${i === 0 ? "main" : ""}" data-i="${i}">
         ${i === 0 ? '<span class="photo-tag">Main</span>' : ""}
-        <span class="photo-img"><img src="${esc(src(path))}" alt=""></span>
+        <span class="photo-img" data-act="fit" title="Zoom / move"><img src="${esc(src(path))}" style="${frameCss(frameOf(draft, path))}" alt=""></span>
         <div class="photo-tools">
+          <button type="button" data-act="fit" title="Zoom / move in frame">⤢</button>
           <button type="button" data-act="left" title="Move left" ${i === 0 ? "disabled" : ""}>←</button>
           <button type="button" data-act="right" title="Move right" ${i === n - 1 ? "disabled" : ""}>→</button>
           <button type="button" data-act="main" title="Make main photo" ${i === 0 ? "disabled" : ""}>★</button>
@@ -230,10 +234,11 @@
   };
 
   $("#edPhotos").addEventListener("click", async (e) => {
-    const b = e.target.closest("button[data-act]");
+    const b = e.target.closest("[data-act]");
     if (!b) return;
     const box = b.closest(".photo"), i = Number(box.dataset.i), imgs = draft.images;
     const act = b.dataset.act;
+    if (act === "fit") return openFramer(imgs[i]);
     if (act === "left") [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]];
     if (act === "right") [imgs[i + 1], imgs[i]] = [imgs[i], imgs[i + 1]];
     if (act === "main") imgs.unshift(imgs.splice(i, 1)[0]);
@@ -247,6 +252,7 @@
         const path = newPath(draft.id);
         uploads.set(path, await rotatePath(old));
         imgs[i] = path;
+        if (draft.frames) delete draft.frames[old]; // framing doesn't carry over to the turned photo
         draft.removed = [...(draft.removed || []), old];
       } catch (err) {
         toast(err.message, true);
@@ -254,6 +260,72 @@
     }
     renderPhotos();
   });
+
+  // ---------- Fit tool: zoom and drag a photo inside the 3:4 frame ----------
+  let fr = null; // { path, z, x, y }
+  const frImg = $("#frImg"), frFrame = $("#frFrame");
+  const drawFramer = () => {
+    frImg.style.cssText = frameCss([fr.z, fr.x, fr.y]);
+    $("#frZoom").value = fr.z;
+    $("#frPct").textContent = `${Math.round(fr.z * 100)}%`;
+  };
+  const openFramer = (path) => {
+    const f = frameOf(draft, path) || [1, 50, 50];
+    fr = { path, z: f[0], x: f[1], y: f[2] };
+    frImg.src = src(path);
+    $("#framer").hidden = false;
+    drawFramer();
+  };
+  const setZoom = (z) => { fr.z = Math.min(4, Math.max(1, Math.round(z * 100) / 100)); drawFramer(); };
+  const closeFramer = (save) => {
+    if (save && fr) {
+      const r = (n) => Math.round(n * 10) / 10;
+      draft.frames = draft.frames || {};
+      if (fr.z === 1 && r(fr.x) === 50 && r(fr.y) === 50) delete draft.frames[fr.path];
+      else draft.frames[fr.path] = [fr.z, r(fr.x), r(fr.y)];
+      renderPhotos();
+    }
+    fr = null;
+    $("#framer").hidden = true;
+  };
+  $("#frZoom").addEventListener("input", (e) => setZoom(Number(e.target.value)));
+  $("#frIn").addEventListener("click", () => setZoom(fr.z + 0.1));
+  $("#frOut").addEventListener("click", () => setZoom(fr.z - 0.1));
+  $("#frReset").addEventListener("click", () => { fr.z = 1; fr.x = 50; fr.y = 50; drawFramer(); });
+  $("#frDone").addEventListener("click", () => closeFramer(true));
+  $("#framer").addEventListener("click", (e) => { if (e.target.closest("[data-fclose]")) closeFramer(false); });
+  frFrame.addEventListener("wheel", (e) => { e.preventDefault(); setZoom(fr.z - e.deltaY * 0.002); }, { passive: false });
+  // Dragging moves the photo with the finger: how far the focus point shifts depends on how much of the
+  // photo spills outside the frame (from its shape and the zoom).
+  const pts = new Map();
+  let pinch = 0;
+  frFrame.addEventListener("pointerdown", (e) => {
+    frFrame.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    pinch = 0;
+  });
+  frFrame.addEventListener("pointermove", (e) => {
+    if (!fr || !pts.has(e.pointerId)) return;
+    const [px, py] = pts.get(e.pointerId);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { // two fingers: pinch to zoom
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) setZoom(fr.z * (d / pinch));
+      pinch = d;
+      return;
+    }
+    const W = frFrame.clientWidth, H = frFrame.clientHeight;
+    const ratio = (frImg.naturalWidth / frImg.naturalHeight) / (W / H) || 1;
+    const overX = Math.max(0, W * ratio - W), overY = Math.max(0, H / ratio - H);
+    const spanX = overX * fr.z + (fr.z - 1) * W, spanY = overY * fr.z + (fr.z - 1) * H;
+    if (spanX > 1) fr.x = Math.min(100, Math.max(0, fr.x - ((e.clientX - px) / spanX) * 100));
+    if (spanY > 1) fr.y = Math.min(100, Math.max(0, fr.y - ((e.clientY - py) / spanY) * 100));
+    drawFramer();
+  });
+  const lift = (e) => { pts.delete(e.pointerId); pinch = 0; };
+  frFrame.addEventListener("pointerup", lift);
+  frFrame.addEventListener("pointercancel", lift);
 
   $("#edUpload").addEventListener("change", async (e) => {
     const files = [...e.target.files];
@@ -290,6 +362,10 @@
     draft.note = $("#edNote").value.trim();
     if (!draft.name) { err.textContent = "Give the product a name."; err.hidden = false; return; }
     if (!draft.images.length) { err.textContent = "Add at least one photo."; err.hidden = false; return; }
+    if (draft.frames) {
+      Object.keys(draft.frames).forEach((k) => draft.images.includes(k) || delete draft.frames[k]);
+      if (!Object.keys(draft.frames).length) delete draft.frames;
+    }
 
     // Photos removed in this edit: delete them unless another product or a cover still uses them.
     (draft.removed || []).forEach((path) => {
@@ -336,7 +412,11 @@
   $("#editor").addEventListener("click", (e) => {
     if (e.target.closest("[data-close]")) closeEditor();
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#editor").hidden) closeEditor(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("#framer").hidden) closeFramer(false);
+    else if (!$("#editor").hidden) closeEditor();
+  });
 
   // ---------- category covers ----------
   const dropCover = (path) => cats().forEach((c) => {

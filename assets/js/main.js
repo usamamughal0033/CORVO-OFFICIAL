@@ -47,8 +47,15 @@
     return [0, 1, 2].map((k) => placeholder(kw, s + k * 1000));
   };
 
+  // Zoom / position set per photo in the admin panel: [zoom, x %, y %].
+  const FRAMES = {};
+  PRODUCTS.forEach((p) => Object.assign(FRAMES, p.frames || {}));
+  const frameAttr = (src) => {
+    const f = FRAMES[src];
+    return f ? ` data-fr style="--z:${f[0]};--ox:${f[1]}%;--oy:${f[2]}%"` : "";
+  };
   const img = (src, alt, seed, cls = "") =>
-    `<img class="${cls}" src="${src}" alt="${alt}" loading="lazy" decoding="async"
+    `<img class="${cls}" src="${src}" alt="${alt}"${frameAttr(src)} loading="lazy" decoding="async"
       onerror="this.onerror=null;this.src='${fallback(seed)}'">`;
 
   // Opening the files directly (file://) makes Chrome reject URL updates; never let that break the page.
@@ -368,7 +375,8 @@
       const dx = e.clientX - lastX;
       lastX = e.clientX;
       moved += Math.abs(dx);
-      const d = dx * (mobile() ? 0.25 : 0.12);
+      // Finger / mouse right turns the front panel right.
+      const d = -dx * (mobile() ? 0.25 : 0.12);
       rot += d;
       vel = d;
     });
@@ -558,7 +566,7 @@
       const b = e.target.closest("button");
       if (!b) return;
       $("#mThumbs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-      $("#mMain img").src = b.dataset.src;
+      $("#mMain").innerHTML = img(b.dataset.src, esc($("#mName").textContent), 0);
     });
     modal.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) close(); });

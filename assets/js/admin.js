@@ -85,7 +85,11 @@
     const nums = catalog.products.filter((p) => p.id.startsWith(`${cat.prefix}-`)).map((p) => parseInt(p.id.split("-")[1], 10) || 0);
     return `${cat.prefix}-${String(Math.max(0, ...nums) + 1).padStart(3, "0")}`;
   };
-  const newPath = (id) => `${IMG_DIR}/${id}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}.jpg`;
+  const stamp = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  const newPath = (id) => `${IMG_DIR}/${id}-${stamp()}.jpg`;
+  // Turned cover photos are saved as their own copy, so the product photo stays as it is.
+  const COVER_DIR = "assets/img/covers";
+  const coverPath = (slug) => `${COVER_DIR}/${slug}-${stamp()}.jpg`;
 
   const toast = (msg, bad = false) => {
     const t = $("#toast");
@@ -238,7 +242,14 @@
     if (!b) return;
     const box = b.closest(".photo"), i = Number(box.dataset.i), imgs = draft.images;
     const act = b.dataset.act;
-    if (act === "fit") return openFramer(imgs[i]);
+    if (act === "fit") {
+      const path = imgs[i];
+      return openFramer(path, frameOf(draft, path), (f) => {
+        draft.frames = draft.frames || {};
+        f ? (draft.frames[path] = f) : delete draft.frames[path];
+        renderPhotos();
+      });
+    }
     if (act === "left") [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]];
     if (act === "right") [imgs[i + 1], imgs[i]] = [imgs[i], imgs[i + 1]];
     if (act === "main") imgs.unshift(imgs.splice(i, 1)[0]);
@@ -269,9 +280,11 @@
     $("#frZoom").value = fr.z;
     $("#frPct").textContent = `${Math.round(fr.z * 100)}%`;
   };
-  const openFramer = (path) => {
-    const f = frameOf(draft, path) || [1, 50, 50];
-    fr = { path, z: f[0], x: f[1], y: f[2] };
+  // tall: the frame has the shape of a Categories carousel panel instead of a 3:4 product card.
+  const openFramer = (path, frame, onSave, tall = false) => {
+    const f = frame || [1, 50, 50];
+    fr = { path, z: f[0], x: f[1], y: f[2], onSave };
+    frFrame.classList.toggle("tall", tall);
     frImg.src = src(path);
     $("#framer").hidden = false;
     drawFramer();
@@ -280,10 +293,7 @@
   const closeFramer = (save) => {
     if (save && fr) {
       const r = (n) => Math.round(n * 10) / 10;
-      draft.frames = draft.frames || {};
-      if (fr.z === 1 && r(fr.x) === 50 && r(fr.y) === 50) delete draft.frames[fr.path];
-      else draft.frames[fr.path] = [fr.z, r(fr.x), r(fr.y)];
-      renderPhotos();
+      fr.onSave(fr.z === 1 && r(fr.x) === 50 && r(fr.y) === 50 ? null : [fr.z, r(fr.x), r(fr.y)]);
     }
     fr = null;
     $("#framer").hidden = true;
@@ -419,8 +429,24 @@
   });
 
   // ---------- category covers ----------
+  // Category cover extras: coverFrames = zoom per cover, coverFrom = turned copy -> original product photo.
+  const tidyCovers = (c) => {
+    ["coverFrames", "coverFrom"].forEach((k) => {
+      if (!c[k]) return;
+      Object.keys(c[k]).forEach((p) => (c.covers || []).includes(p) || delete c[k][p]);
+      if (!Object.keys(c[k]).length) delete c[k];
+    });
+  };
+  const removeCover = (c, i) => {
+    const [path] = c.covers.splice(i, 1);
+    if (path.startsWith(`${COVER_DIR}/`) && !cats().some((x) => (x.covers || []).includes(path))) discard(path);
+    tidyCovers(c);
+  };
   const dropCover = (path) => cats().forEach((c) => {
-    if ((c.covers || []).includes(path)) { c.covers = c.covers.filter((x) => x !== path); coversChanged = true; }
+    for (let i = (c.covers || []).length - 1; i >= 0; i--) {
+      const p = c.covers[i];
+      if (p === path || (c.coverFrom || {})[p] === path) { removeCover(c, i); coversChanged = true; }
+    }
   });
   const renderCovers = () => {
     $("#covers").innerHTML = cats().map((c) => {
@@ -431,38 +457,64 @@
           <h2><img src="assets/img/logos/${c.slug}.png" alt="">${esc(c.name)}</h2>
           <div class="cover-picked">${picked.length ? picked.map((path, i) => `
             <div class="photo" data-i="${i}">
-              <span class="photo-img"><img src="${esc(src(path))}" alt=""></span>
+              <span class="photo-img" data-act="fit" title="Zoom / move"><img src="${esc(src(path))}" style="${frameCss((c.coverFrames || {})[path])}" alt=""></span>
               <div class="photo-tools">
-                <button type="button" data-act="left" ${i === 0 ? "disabled" : ""}>←</button>
-                <button type="button" data-act="right" ${i === picked.length - 1 ? "disabled" : ""}>→</button>
-                <button type="button" data-act="del" class="del">✕</button>
+                <button type="button" data-act="fit" title="Zoom / move in frame">⤢</button>
+                <button type="button" data-act="left" title="Move left" ${i === 0 ? "disabled" : ""}>←</button>
+                <button type="button" data-act="right" title="Move right" ${i === picked.length - 1 ? "disabled" : ""}>→</button>
+                <button type="button" data-act="rotate" title="Rotate 90° right">⟳</button>
+                <button type="button" data-act="del" class="del" title="Remove cover">✕</button>
               </div>
             </div>`).join("") : '<span class="none">None picked: the newest pieces are shown.</span>'}</div>
           <div class="cover-pool">${pool.map((path) => {
-            const n = picked.indexOf(path);
+            const n = picked.findIndex((x) => x === path || (c.coverFrom || {})[x] === path);
             return `<button type="button" data-path="${esc(path)}" class="${n >= 0 ? "on" : ""}" data-n="${n + 1}"><img src="${esc(src(path))}" alt="" loading="lazy"></button>`;
           }).join("")}</div>
         </section>`;
     }).join("");
   };
-  $("#covers").addEventListener("click", (e) => {
+  const changedCovers = () => { coversChanged = true; setDirty(true); renderCovers(); };
+  $("#covers").addEventListener("click", async (e) => {
     const sec = e.target.closest(".cover-cat");
     if (!sec) return;
     const c = catBySlug(sec.dataset.cat);
     c.covers = c.covers || [];
     const pick = e.target.closest(".cover-pool button");
-    const tool = e.target.closest("button[data-act]");
+    const tool = e.target.closest("[data-act]");
     if (pick) {
       const path = pick.dataset.path;
-      if (c.covers.includes(path)) c.covers = c.covers.filter((x) => x !== path);
+      const at = c.covers.findIndex((x) => x === path || (c.coverFrom || {})[x] === path);
+      if (at >= 0) removeCover(c, at);
       else if (c.covers.length >= 3) return toast("Up to 3 covers per category. Remove one first.", true);
       else c.covers.push(path);
     } else if (tool) {
-      const i = Number(tool.closest(".photo").dataset.i);
-      const act = tool.dataset.act;
+      const box = tool.closest(".photo"), i = Number(box.dataset.i);
+      const act = tool.dataset.act, path = c.covers[i];
+      if (act === "fit") {
+        return openFramer(path, (c.coverFrames || {})[path], (f) => {
+          c.coverFrames = c.coverFrames || {};
+          f ? (c.coverFrames[path] = f) : delete c.coverFrames[path];
+          tidyCovers(c);
+          changedCovers();
+        }, true);
+      }
       if (act === "left") [c.covers[i - 1], c.covers[i]] = [c.covers[i], c.covers[i - 1]];
       if (act === "right") [c.covers[i + 1], c.covers[i]] = [c.covers[i], c.covers[i + 1]];
-      if (act === "del") c.covers.splice(i, 1);
+      if (act === "del") removeCover(c, i);
+      if (act === "rotate") {
+        box.classList.add("busy");
+        try {
+          const turned = coverPath(c.slug);
+          uploads.set(turned, await rotatePath(path));
+          const original = (c.coverFrom || {})[path] || path;
+          c.covers[i] = turned;
+          if (path.startsWith(`${COVER_DIR}/`)) discard(path); // an earlier turned copy is no longer needed
+          c.coverFrom = { ...(c.coverFrom || {}), [turned]: original };
+          tidyCovers(c);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      }
     } else return;
     coversChanged = true;
     setDirty(true);

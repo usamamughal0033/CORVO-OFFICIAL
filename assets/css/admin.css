@@ -114,8 +114,9 @@ main { padding: 18px 20px 80px; }
 .cover-cat h2 { font-size: 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
 .cover-cat h2 img { width: 36px; height: 36px; }
 .cover-picked { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; min-height: 40px; }
-.cover-picked .photo { width: 130px; }
-.cover-picked .photo-tools { grid-template-columns: repeat(3, 1fr); }
+.cover-picked .photo { width: 150px; }
+.cover-picked .photo-tools { grid-template-columns: repeat(5, 1fr); }
+.cover-picked .photo-img { aspect-ratio: 9 / 16; }
 .cover-picked .none { color: var(--dim); font-size: 13px; align-self: center; }
 .cover-pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 360px; overflow: auto; padding-right: 4px; }
 .cover-pool button { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: #111; border: 2px solid transparent; }
@@ -127,8 +128,9 @@ main { padding: 18px 20px 80px; }
 .framer { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; }
 .framer-box { position: relative; width: min(420px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); }
 .framer-hint { padding: 12px 20px 0; color: var(--dim); font-size: 12px; }
-.framer-frame { margin: 14px auto; width: min(300px, 76vw); aspect-ratio: 3 / 4; overflow: hidden; background: #111; cursor: grab; touch-action: none; user-select: none; outline: 1px solid var(--fg); }
+.framer-frame { flex-shrink: 0; margin: 14px auto; width: min(300px, 76vw, calc((100vh - 270px) * .75)); aspect-ratio: 3 / 4; overflow: hidden; background: #111; cursor: grab; touch-action: none; user-select: none; outline: 1px solid var(--fg); }
 .framer-frame:active { cursor: grabbing; }
+.framer-frame.tall { aspect-ratio: 9 / 16; width: min(240px, 60vw, calc((100vh - 270px) * .5625)); }
 .framer-frame img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .framer-zoom { display: flex; align-items: center; gap: 10px; padding: 0 20px 14px; }
 .framer-zoom .btn { width: 42px; padding: 8px 0; font-size: 18px; }

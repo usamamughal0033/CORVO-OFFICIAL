@@ -50,12 +50,12 @@
   // Zoom / position set per photo in the admin panel: [zoom, x %, y %].
   const FRAMES = {};
   PRODUCTS.forEach((p) => Object.assign(FRAMES, p.frames || {}));
-  const frameAttr = (src) => {
-    const f = FRAMES[src];
+  const frameAttr = (src, f = FRAMES[src]) => {
     return f ? ` data-fr style="--z:${f[0]};--ox:${f[1]}%;--oy:${f[2]}%"` : "";
   };
-  const img = (src, alt, seed, cls = "") =>
-    `<img class="${cls}" src="${src}" alt="${alt}"${frameAttr(src)} loading="lazy" decoding="async"
+  // frame: pass one to override the product photo's own zoom (category covers), null for none.
+  const img = (src, alt, seed, cls = "", frame) =>
+    `<img class="${cls}" src="${src}" alt="${alt}"${frameAttr(src, frame === undefined ? FRAMES[src] : frame)} loading="lazy" decoding="async"
       onerror="this.onerror=null;this.src='${fallback(seed)}'">`;
 
   // Opening the files directly (file://) makes Chrome reject URL updates; never let that break the page.
@@ -302,11 +302,12 @@
       a.className = "panel";
       a.href = `shop.html?c=${cat.slug}`;
       // Covers picked in the admin panel; otherwise the main photo of each piece in the category.
-      const shots = cat.covers && cat.covers.length
+      const picked = cat.covers && cat.covers.length;
+      const shots = picked
         ? cat.covers
         : byNewest(PRODUCTS).filter((p) => p.cat === cat.slug && p.images.length).map((p) => p.images[0]);
       const cover = shots.length ? shots[Math.floor(i / CATS.length) % shots.length] : placeholder(cat.kw, seed, 500, 900);
-      a.innerHTML = `${img(cover, cat.name, seed)}
+      a.innerHTML = `${img(cover, cat.name, seed, "", picked ? (cat.coverFrames || {})[cover] || null : undefined)}
         <span class="cap"><span>${cat.name}</span><span>${String(count).padStart(2, "0")} pcs</span></span>`;
       ring.appendChild(a);
       panels.push({ el: a, cat, i });

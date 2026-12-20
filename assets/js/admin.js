@@ -6,7 +6,7 @@
   const CATALOG = "assets/js/products.js";
   const IMG_DIR = "assets/img/products";
   const TOKEN_KEY = "corvo-admin-token";
-  const MAX_W = 1200, MAX_H = 1600, QUALITY = 0.82; // same size as the existing product photos
+  const MIN_W = 1200, MIN_H = 1600, MAX_SIDE = 3200, QUALITY = 0.82; // uploads are shrunk, never cropped, but stay big enough to fill a 1200 x 1600 card
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -125,7 +125,8 @@
     im.src = url;
   });
   const toJpeg = (im) => {
-    const fit = Math.min(1, MAX_W / im.naturalWidth, MAX_H / im.naturalHeight);
+    const w = im.naturalWidth, h = im.naturalHeight;
+    const fit = Math.min(1, Math.max(MIN_W / w, MIN_H / h), MAX_SIDE / Math.max(w, h));
     const c = document.createElement("canvas");
     c.width = Math.round(im.naturalWidth * fit); c.height = Math.round(im.naturalHeight * fit);
     c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);

@@ -17,12 +17,16 @@ window.corvoFrame = (() => {
       `transform:translate(-50%,-50%) rotate(${turns * 90}deg);transition:none`;
   };
 
-  // <img> for a photo; attrs is extra HTML for the tag. Without a frame it is a plain image.
-  const html = (src, frame, attrs = "") => (frame
-    ? `<span class="fr" style="display:block;position:relative;width:100%;height:100%;overflow:hidden;container-type:size"><img src="${src}" style="${css(frame)}" ${attrs}></span>`
-    : `<img src="${src}" ${attrs}>`);
+  // Photo without a frame: fill the box from the centre. Same look as object-fit: cover, but browsers shrink
+  // an image they also have to crop poorly (grainy fabric), so it is placed like a framed one once its shape is known.
+  const fit = (im) => { im.style.cssText = css([1, 50, 50, 0, im.naturalWidth / im.naturalHeight || 0.75]); };
 
-  return { shape, css, html };
+  // Photo in its frame; attrs is extra HTML for the <img> tag.
+  const html = (src, frame, attrs = "") =>
+    `<span class="fr" style="display:block;position:relative;width:100%;height:100%;overflow:hidden;container-type:size">` +
+    `<img src="${src}" ${frame ? `style="${css(frame)}"` : 'onload="corvoFrame.fit(this)"'} ${attrs}></span>`;
+
+  return { shape, css, fit, html };
 })();
 
 // Inside the admin panel's preview window the store uses the admin's unpublished catalogue instead of the live one.

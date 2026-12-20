@@ -136,6 +136,9 @@ main { padding: 18px 20px 80px; }
 .framer-zoom .btn { width: 42px; padding: 8px 0; font-size: 18px; }
 .framer-zoom input { flex: 1; accent-color: #fff; }
 .framer-zoom span { width: 44px; text-align: right; font-size: 12px; color: var(--dim); }
+.framer .editor-foot { gap: 8px; }
+.framer .editor-foot .grow { display: none; }
+.framer .editor-foot .btn { flex: 1; padding: 11px 4px; }
 .framer-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 20px 14px; }
 .framer-quick .btn { padding: 9px 4px; font-size: 11px; letter-spacing: .04em; }
 

@@ -200,9 +200,10 @@ body[data-page="home"] { padding-top: 100vh; }
 .card { min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 8px; font-size: 11px; opacity: 0; transform: translateY(24px); transition: opacity .7s var(--out), transform .7s var(--out); transition-delay: var(--d); }
 .wall.in .card { opacity: 1; transform: none; }
 .card-img { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: #0d0d0d; }
-img[data-fr] { object-position: var(--ox) var(--oy); transform-origin: var(--ox) var(--oy); transform: scale(var(--z)); }
-.card-img img { width: 100%; height: 100%; object-fit: cover; transform: scale(calc(var(--z, 1) * 1.02)); transition: transform 1s var(--out); }
-.card:hover .card-img img { transform: scale(calc(var(--z, 1) * 1.08)); }
+.card-img img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.02); transition: transform 1s var(--out); }
+.card-img .fr { transition: transform 1s var(--out); }
+.card:hover .card-img .fr { transform: scale(1.06); }
+.card:hover .card-img img { transform: scale(1.08); }
 .card-cap, .card-meta { display: flex; justify-content: space-between; gap: 10px; }
 .card-cap span:first-child { line-height: 1.35; }  /* full product name, wraps onto a second line if needed */
 .card { cursor: pointer; }
@@ -241,10 +242,10 @@ img[data-fr] { object-position: var(--ox) var(--oy); transform-origin: var(--ox)
 }
 .modal.open .modal-box { opacity: 1; transform: none; }
 .m-gal { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.m-main { aspect-ratio: 4 / 5; overflow: hidden; background: #111; }
+.m-main { aspect-ratio: 3 / 4; overflow: hidden; background: #111; }
 .m-main img { width: 100%; height: 100%; object-fit: cover; }
 .m-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.m-thumbs button { aspect-ratio: 1; overflow: hidden; opacity: .4; transition: opacity .3s; }
+.m-thumbs button { aspect-ratio: 3 / 4; overflow: hidden; opacity: .4; transition: opacity .3s; }
 .m-thumbs button.on, .m-thumbs button:hover { opacity: 1; }
 .m-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .m-info { padding: 22px 22px 22px 10px; display: flex; flex-direction: column; gap: 18px; }

@@ -47,16 +47,13 @@
     return [0, 1, 2].map((k) => placeholder(kw, s + k * 1000));
   };
 
-  // Zoom / position set per photo in the admin panel: [zoom, x %, y %].
+  // Zoom, position and rotation set per photo in the admin panel (see frame.js).
   const FRAMES = {};
   PRODUCTS.forEach((p) => Object.assign(FRAMES, p.frames || {}));
-  const frameAttr = (src, f = FRAMES[src]) => {
-    return f ? ` data-fr style="--z:${f[0]};--ox:${f[1]}%;--oy:${f[2]}%"` : "";
-  };
-  // frame: pass one to override the product photo's own zoom (category covers), null for none.
-  const img = (src, alt, seed, cls = "", frame) =>
-    `<img class="${cls}" src="${src}" alt="${alt}"${frameAttr(src, frame === undefined ? FRAMES[src] : frame)} loading="lazy" decoding="async"
-      onerror="this.onerror=null;this.src='${fallback(seed)}'">`;
+  // frame: pass one to override the product photo's own framing (category covers), null for none.
+  const img = (src, alt, seed, cls = "", frame = FRAMES[src]) =>
+    window.corvoFrame.html(src, frame, `class="${cls}" alt="${alt}" loading="lazy" decoding="async"
+      onerror="this.onerror=null;this.src='${fallback(seed)}'"`);
 
   // Opening the files directly (file://) makes Chrome reject URL updates; never let that break the page.
   const setUrl = (u) => { try { history.replaceState(null, "", u); } catch (_) {} };

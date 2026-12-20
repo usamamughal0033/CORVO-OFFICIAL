@@ -78,18 +78,21 @@
   const byNewest = (list) => list.map((p, i) => [p, i])
     .sort(([a, i], [b, j]) => (b.drop || "").localeCompare(a.drop || "") || (b.added || "").localeCompare(a.added || "") || i - j)
     .map(([p]) => p);
-  // Photo framing set with the Fit tool: [zoom, x %, y %], applied the same way on the store.
-  const frameCss = (f) => (f ? `object-position:${f[1]}% ${f[2]}%;transform-origin:${f[1]}% ${f[2]}%;transform:scale(${f[0]})` : "");
+  // Zoom, position and rotation are settings next to the photo (see frame.js); the photo file never changes.
+  const F = window.corvoFrame;
   const frameOf = (p, path) => (p.frames || {})[path];
+  const photo = (path, frame, attrs = "") => F.html(esc(src(path)), frame, `alt="" ${attrs}`);
+  const setFrame = (owner, key, path, f) => {
+    owner[key] = owner[key] || {};
+    f ? (owner[key][path] = f) : delete owner[key][path];
+    if (!Object.keys(owner[key]).length) delete owner[key];
+  };
   const nextId = (cat) => {
     const nums = catalog.products.filter((p) => p.id.startsWith(`${cat.prefix}-`)).map((p) => parseInt(p.id.split("-")[1], 10) || 0);
     return `${cat.prefix}-${String(Math.max(0, ...nums) + 1).padStart(3, "0")}`;
   };
   const stamp = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const newPath = (id) => `${IMG_DIR}/${id}-${stamp()}.jpg`;
-  // Turned cover photos are saved as their own copy, so the product photo stays as it is.
-  const COVER_DIR = "assets/img/covers";
-  const coverPath = (slug) => `${COVER_DIR}/${slug}-${stamp()}.jpg`;
 
   const toast = (msg, bad = false) => {
     const t = $("#toast");
@@ -114,34 +117,34 @@
     else deletes.add(path);
   };
 
-  // ---------- images: resize uploads, rotate ----------
+  // ---------- images: resize uploads, rotate setting ----------
   const loadImage = (url) => new Promise((ok, fail) => {
     const im = new Image();
     im.onload = () => ok(im);
     im.onerror = () => fail(new Error("Couldn't read this image. Use a JPG or PNG (iPhone HEIC photos: export as JPG first)."));
     im.src = url;
   });
-  const toJpeg = (im, turns = 0) => {
-    const rot = turns % 2 === 1;
-    let w = im.naturalWidth, h = im.naturalHeight;
-    const fit = Math.min(1, (rot ? MAX_H : MAX_W) / w, (rot ? MAX_W : MAX_H) / h);
-    w = Math.round(w * fit); h = Math.round(h * fit);
+  const toJpeg = (im) => {
+    const fit = Math.min(1, MAX_W / im.naturalWidth, MAX_H / im.naturalHeight);
     const c = document.createElement("canvas");
-    c.width = rot ? h : w; c.height = rot ? w : h;
-    const g = c.getContext("2d");
-    g.translate(c.width / 2, c.height / 2);
-    g.rotate((turns * Math.PI) / 2);
-    g.drawImage(im, -w / 2, -h / 2, w, h);
+    c.width = Math.round(im.naturalWidth * fit); c.height = Math.round(im.naturalHeight * fit);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
     return c.toDataURL("image/jpeg", QUALITY).split(",")[1];
   };
   const fileToJpeg = (file) => new Promise((ok, fail) => {
     const url = URL.createObjectURL(file);
     loadImage(url).then((im) => ok(toJpeg(im))).catch(fail).finally(() => URL.revokeObjectURL(url));
   });
-  // Published photos are fetched fresh so the canvas can read them (same site, so no CORS issue).
-  const rotatePath = async (path) => {
-    const url = uploads.has(path) || previews.has(path) ? src(path) : `${path}?t=${Date.now()}`;
-    return toJpeg(await loadImage(url), 1);
+  const aspectOf = async (path) => {
+    const im = await loadImage(src(path));
+    return Math.round((im.naturalWidth / im.naturalHeight) * 1e4) / 1e4;
+  };
+  // Quarter turn clockwise, keeping the zoom and the same spot in view. Four turns end where they started.
+  const turn = ([z, x, y, t, a]) => [z, Math.round((100 - y) * 10) / 10, x, (t + 1) % 4, a];
+  const isPlain = ([z, x, y, t]) => z === 1 && x === 50 && y === 50 && !t;
+  const turnFrame = async (path, f = [1, 50, 50]) => {
+    const next = turn([f[0], f[1], f[2], f[3] || 0, await aspectOf(path)]);
+    return isPlain(next) ? null : next;
   };
 
   // ---------- product list ----------
@@ -156,7 +159,7 @@
       (filter === "all" || p.cat === filter) && (!q || p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)));
     $("#grid").innerHTML = list.length ? list.map((p) => `
       <button class="tile" data-id="${p.id}">
-        <span class="tile-img">${p.images[0] ? `<img src="${esc(src(p.images[0]))}" style="${frameCss(frameOf(p, p.images[0]))}" alt="" loading="lazy">` : ""}
+        <span class="tile-img">${p.images[0] ? `${photo(p.images[0], frameOf(p, p.images[0]), 'loading="lazy"')}` : ""}
           ${p.sold ? '<span class="badge">Sold</span>' : p.drop === thisMonth() ? '<span class="badge new">New</span>' : ""}
           ${changed.has(p.id) ? '<span class="badge changed">Edited</span>' : ""}</span>
         <b>${esc(p.name)}</b>
@@ -225,7 +228,7 @@
     $("#edPhotos").innerHTML = n ? draft.images.map((path, i) => `
       <div class="photo ${i === 0 ? "main" : ""}" data-i="${i}">
         ${i === 0 ? '<span class="photo-tag">Main</span>' : ""}
-        <span class="photo-img" data-act="fit" title="Zoom / move"><img src="${esc(src(path))}" style="${frameCss(frameOf(draft, path))}" alt=""></span>
+        <span class="photo-img" data-act="fit" title="Zoom / move">${photo(path, frameOf(draft, path))}</span>
         <div class="photo-tools">
           <button type="button" data-act="fit" title="Zoom / move in frame">⤢</button>
           <button type="button" data-act="left" title="Move left" ${i === 0 ? "disabled" : ""}>←</button>
@@ -244,11 +247,7 @@
     const act = b.dataset.act;
     if (act === "fit") {
       const path = imgs[i];
-      return openFramer(path, frameOf(draft, path), (f) => {
-        draft.frames = draft.frames || {};
-        f ? (draft.frames[path] = f) : delete draft.frames[path];
-        renderPhotos();
-      });
+      return openFramer(path, frameOf(draft, path), (f) => { setFrame(draft, "frames", path, f); renderPhotos(); });
     }
     if (act === "left") [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]];
     if (act === "right") [imgs[i + 1], imgs[i]] = [imgs[i], imgs[i + 1]];
@@ -259,12 +258,10 @@
     if (act === "rotate") {
       box.classList.add("busy");
       try {
-        const old = imgs[i];
-        const path = newPath(draft.id);
-        uploads.set(path, await rotatePath(old));
-        imgs[i] = path;
-        if (draft.frames) delete draft.frames[old]; // framing doesn't carry over to the turned photo
-        draft.removed = [...(draft.removed || []), old];
+        const path = imgs[i], d = draft;
+        const f = await turnFrame(path, frameOf(d, path));
+        if (draft !== d) return; // editor closed meanwhile
+        setFrame(d, "frames", path, f);
       } catch (err) {
         toast(err.message, true);
       }
@@ -272,41 +269,68 @@
     renderPhotos();
   });
 
-  // ---------- Fit tool: zoom and drag a photo inside the 3:4 frame ----------
-  let fr = null; // { path, z, x, y }
+  // ---------- Fit tool: zoom, drag and turn a photo inside its frame ----------
+  // On screen 100% always means "the whole photo is visible". `fill` is how much bigger the photo must be
+  // to cover the frame; the saved zoom is 0 at 100%, 1 at `fill`, and grows from there.
+  const ZOOM_MAX = 4;
+  let fr = null; // { f: [zoom, x, y, turns, aspect], onSave }
   const frImg = $("#frImg"), frFrame = $("#frFrame");
+  const fillOf = () => {
+    const r = F.shape(fr.f[3], fr.f[4]) / (frFrame.clientWidth / frFrame.clientHeight);
+    const k = Math.max(r, 1 / r);
+    return k < 1.01 ? 1 : k; // same shape as the frame: whole and filled are the same thing
+  };
+  const shown = () => { const k = fillOf(), z = fr.f[0]; return z >= 1 ? z * k : 1 + (k - 1) * z; };
   const drawFramer = () => {
-    frImg.style.cssText = frameCss([fr.z, fr.x, fr.y]);
-    $("#frZoom").value = fr.z;
-    $("#frPct").textContent = `${Math.round(fr.z * 100)}%`;
+    frImg.style.cssText = F.css(fr.f);
+    const s = shown();
+    $("#frZoom").max = ZOOM_MAX * fillOf();
+    $("#frZoom").value = s;
+    $("#frPct").textContent = `${Math.round(s * 100)}%`;
+    $("#frOut").disabled = s <= 1.001;
   };
   // tall: the frame has the shape of a Categories carousel panel instead of a 3:4 product card.
-  const openFramer = (path, frame, onSave, tall = false) => {
-    const f = frame || [1, 50, 50];
-    fr = { path, z: f[0], x: f[1], y: f[2], onSave };
-    frFrame.classList.toggle("tall", tall);
-    frImg.src = src(path);
-    $("#framer").hidden = false;
+  const openFramer = async (path, frame, onSave, tall = false) => {
+    try {
+      const aspect = await aspectOf(path);
+      const [z, x, y, t = 0] = frame || [1, 50, 50];
+      fr = { f: [z, x, y, t, aspect], onSave };
+      frFrame.classList.toggle("tall", tall);
+      frImg.src = src(path);
+      $("#framer").hidden = false;
+      drawFramer();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+  const setZoom = (s) => {
+    const k = fillOf();
+    s = Math.min(ZOOM_MAX * k, Math.max(1, s));
+    fr.f[0] = Math.round((s >= k ? s / k : (s - 1) / (k - 1)) * 1000) / 1000;
     drawFramer();
   };
-  const setZoom = (z) => { fr.z = Math.min(4, Math.max(1, Math.round(z * 100) / 100)); drawFramer(); };
   const closeFramer = (save) => {
-    if (save && fr) {
-      const r = (n) => Math.round(n * 10) / 10;
-      fr.onSave(fr.z === 1 && r(fr.x) === 50 && r(fr.y) === 50 ? null : [fr.z, r(fr.x), r(fr.y)]);
-    }
+    const done = fr;
     fr = null;
     $("#framer").hidden = true;
+    if (!save || !done) return;
+    const r = (n) => Math.round(n * 10) / 10;
+    const [z, x, y, t, a] = done.f;
+    const f = [z, r(x), r(y), t, a];
+    done.onSave(isPlain(f) ? null : f);
   };
   $("#frZoom").addEventListener("input", (e) => setZoom(Number(e.target.value)));
-  $("#frIn").addEventListener("click", () => setZoom(fr.z + 0.1));
-  $("#frOut").addEventListener("click", () => setZoom(fr.z - 0.1));
-  $("#frReset").addEventListener("click", () => { fr.z = 1; fr.x = 50; fr.y = 50; drawFramer(); });
+  $("#frIn").addEventListener("click", () => setZoom(shown() + 0.1));
+  $("#frOut").addEventListener("click", () => setZoom(shown() - 0.1));
+  $("#frFull").addEventListener("click", () => { fr.f[1] = fr.f[2] = 50; setZoom(1); });
+  $("#frFill").addEventListener("click", () => { fr.f[1] = fr.f[2] = 50; setZoom(fillOf()); });
+  $("#frTurn").addEventListener("click", () => { fr.f = turn(fr.f); drawFramer(); });
+  $("#frReset").addEventListener("click", () => { fr.f = [1, 50, 50, 0, fr.f[4]]; setZoom(1); });
   $("#frDone").addEventListener("click", () => closeFramer(true));
   $("#framer").addEventListener("click", (e) => { if (e.target.closest("[data-fclose]")) closeFramer(false); });
-  frFrame.addEventListener("wheel", (e) => { e.preventDefault(); setZoom(fr.z - e.deltaY * 0.002); }, { passive: false });
-  // Dragging moves the photo with the finger: how far the focus point shifts depends on how much of the
-  // photo spills outside the frame (from its shape and the zoom).
+  frFrame.addEventListener("wheel", (e) => { e.preventDefault(); setZoom(shown() - e.deltaY * 0.002); }, { passive: false });
+  // Dragging moves the photo with the finger. Position is a % of the room between photo and frame, whether
+  // the photo spills out (room below 0) or leaves empty space (above 0).
   const pts = new Map();
   let pinch = 0;
   frFrame.addEventListener("pointerdown", (e) => {
@@ -321,16 +345,16 @@
     if (pts.size === 2) { // two fingers: pinch to zoom
       const [a, b] = [...pts.values()];
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch) setZoom(fr.z * (d / pinch));
+      if (pinch) setZoom(shown() * (d / pinch));
       pinch = d;
       return;
     }
     const W = frFrame.clientWidth, H = frFrame.clientHeight;
-    const ratio = (frImg.naturalWidth / frImg.naturalHeight) / (W / H) || 1;
-    const overX = Math.max(0, W * ratio - W), overY = Math.max(0, H / ratio - H);
-    const spanX = overX * fr.z + (fr.z - 1) * W, spanY = overY * fr.z + (fr.z - 1) * H;
-    if (spanX > 1) fr.x = Math.min(100, Math.max(0, fr.x - ((e.clientX - px) / spanX) * 100));
-    if (spanY > 1) fr.y = Math.min(100, Math.max(0, fr.y - ((e.clientY - py) / spanY) * 100));
+    const a = F.shape(fr.f[3], fr.f[4]), s = shown();
+    const w = Math.min(W, H * a) * s, h = w / a;
+    const slide = (pos, by, room) => (Math.abs(room) > 1 ? Math.min(100, Math.max(0, pos + (by / room) * 100)) : pos);
+    fr.f[1] = slide(fr.f[1], e.clientX - px, W - w);
+    fr.f[2] = slide(fr.f[2], e.clientY - py, H - h);
     drawFramer();
   });
   const lift = (e) => { pts.delete(e.pointerId); pinch = 0; };
@@ -429,35 +453,26 @@
   });
 
   // ---------- category covers ----------
-  // Category cover extras: coverFrames = zoom per cover, coverFrom = turned copy -> original product photo.
-  const tidyCovers = (c) => {
-    ["coverFrames", "coverFrom"].forEach((k) => {
-      if (!c[k]) return;
-      Object.keys(c[k]).forEach((p) => (c.covers || []).includes(p) || delete c[k][p]);
-      if (!Object.keys(c[k]).length) delete c[k];
-    });
-  };
+  // coverFrames: each cover's own zoom / rotation, separate from the product's.
   const removeCover = (c, i) => {
     const [path] = c.covers.splice(i, 1);
-    if (path.startsWith(`${COVER_DIR}/`) && !cats().some((x) => (x.covers || []).includes(path))) discard(path);
-    tidyCovers(c);
+    setFrame(c, "coverFrames", path, null);
   };
   const dropCover = (path) => cats().forEach((c) => {
     for (let i = (c.covers || []).length - 1; i >= 0; i--) {
-      const p = c.covers[i];
-      if (p === path || (c.coverFrom || {})[p] === path) { removeCover(c, i); coversChanged = true; }
+      if (c.covers[i] === path) { removeCover(c, i); coversChanged = true; }
     }
   });
   const renderCovers = () => {
     $("#covers").innerHTML = cats().map((c) => {
       const picked = c.covers || [];
-      const pool = byNewest(catalog.products).filter((p) => p.cat === c.slug).flatMap((p) => p.images);
+      const pool = byNewest(catalog.products).filter((p) => p.cat === c.slug).flatMap((p) => p.images.map((path) => [path, frameOf(p, path)]));
       return `
         <section class="cover-cat" data-cat="${c.slug}">
           <h2><img src="assets/img/logos/${c.slug}.png" alt="">${esc(c.name)}</h2>
           <div class="cover-picked">${picked.length ? picked.map((path, i) => `
             <div class="photo" data-i="${i}">
-              <span class="photo-img" data-act="fit" title="Zoom / move"><img src="${esc(src(path))}" style="${frameCss((c.coverFrames || {})[path])}" alt=""></span>
+              <span class="photo-img" data-act="fit" title="Zoom / move">${photo(path, (c.coverFrames || {})[path])}</span>
               <div class="photo-tools">
                 <button type="button" data-act="fit" title="Zoom / move in frame">⤢</button>
                 <button type="button" data-act="left" title="Move left" ${i === 0 ? "disabled" : ""}>←</button>
@@ -466,9 +481,9 @@
                 <button type="button" data-act="del" class="del" title="Remove cover">✕</button>
               </div>
             </div>`).join("") : '<span class="none">None picked: the newest pieces are shown.</span>'}</div>
-          <div class="cover-pool">${pool.map((path) => {
-            const n = picked.findIndex((x) => x === path || (c.coverFrom || {})[x] === path);
-            return `<button type="button" data-path="${esc(path)}" class="${n >= 0 ? "on" : ""}" data-n="${n + 1}"><img src="${esc(src(path))}" alt="" loading="lazy"></button>`;
+          <div class="cover-pool">${pool.map(([path, frame]) => {
+            const n = picked.indexOf(path);
+            return `<button type="button" data-path="${esc(path)}" class="${n >= 0 ? "on" : ""}" data-n="${n + 1}">${photo(path, frame, 'loading="lazy"')}</button>`;
           }).join("")}</div>
         </section>`;
     }).join("");
@@ -483,20 +498,21 @@
     const tool = e.target.closest("[data-act]");
     if (pick) {
       const path = pick.dataset.path;
-      const at = c.covers.findIndex((x) => x === path || (c.coverFrom || {})[x] === path);
+      const at = c.covers.indexOf(path);
       if (at >= 0) removeCover(c, at);
       else if (c.covers.length >= 3) return toast("Up to 3 covers per category. Remove one first.", true);
-      else c.covers.push(path);
+      else {
+        c.covers.push(path);
+        // Start from how the product shows this photo (turned, zoomed); it can then be changed for the cover alone.
+        const owner = catalog.products.find((p) => p.images.includes(path));
+        const f = owner && frameOf(owner, path);
+        if (f) setFrame(c, "coverFrames", path, [...f]);
+      }
     } else if (tool) {
       const box = tool.closest(".photo"), i = Number(box.dataset.i);
       const act = tool.dataset.act, path = c.covers[i];
       if (act === "fit") {
-        return openFramer(path, (c.coverFrames || {})[path], (f) => {
-          c.coverFrames = c.coverFrames || {};
-          f ? (c.coverFrames[path] = f) : delete c.coverFrames[path];
-          tidyCovers(c);
-          changedCovers();
-        }, true);
+        return openFramer(path, (c.coverFrames || {})[path], (f) => { setFrame(c, "coverFrames", path, f); changedCovers(); }, true);
       }
       if (act === "left") [c.covers[i - 1], c.covers[i]] = [c.covers[i], c.covers[i - 1]];
       if (act === "right") [c.covers[i + 1], c.covers[i]] = [c.covers[i], c.covers[i + 1]];
@@ -504,13 +520,7 @@
       if (act === "rotate") {
         box.classList.add("busy");
         try {
-          const turned = coverPath(c.slug);
-          uploads.set(turned, await rotatePath(path));
-          const original = (c.coverFrom || {})[path] || path;
-          c.covers[i] = turned;
-          if (path.startsWith(`${COVER_DIR}/`)) discard(path); // an earlier turned copy is no longer needed
-          c.coverFrom = { ...(c.coverFrom || {}), [turned]: original };
-          tidyCovers(c);
+          setFrame(c, "coverFrames", path, await turnFrame(path, (c.coverFrames || {})[path]));
         } catch (err) {
           toast(err.message, true);
         }

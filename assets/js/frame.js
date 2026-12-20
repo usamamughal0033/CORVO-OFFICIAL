@@ -24,3 +24,15 @@ window.corvoFrame = (() => {
 
   return { shape, css, html };
 })();
+
+// Inside the admin panel's preview window the store uses the admin's unpublished catalogue instead of the live one.
+// Only a page of this same site can provide it; anywhere else the lookup fails and the live catalogue stays.
+(() => {
+  try {
+    const draft = window.parent !== window && window.parent.corvoPreview;
+    if (!draft) return;
+    window.CORVO_CATALOG = JSON.parse(JSON.stringify(draft));
+    window.CATEGORIES = window.CORVO_CATALOG.categories;
+    window.PRODUCTS = window.CORVO_CATALOG.products;
+  } catch (_) {}
+})();

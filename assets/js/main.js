@@ -356,7 +356,10 @@
       }
       requestAnimationFrame(frame);
     };
-    vel = 7; // intro spin
+    // categories.html?show=base starts on that category (used by the admin preview); otherwise an intro spin.
+    const start = panels.find((p) => p.cat.slug === new URLSearchParams(location.search).get("show"));
+    if (start) rot = -start.i * step;
+    else vel = 7;
     requestAnimationFrame(frame);
 
     stage.addEventListener("wheel", (e) => {

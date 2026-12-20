@@ -247,7 +247,12 @@
     const act = b.dataset.act;
     if (act === "fit") {
       const path = imgs[i];
-      return openFramer(path, frameOf(draft, path), (f) => { setFrame(draft, "frames", path, f); renderPhotos(); });
+      return openFramer(path, frameOf(draft, path), (f) => { setFrame(draft, "frames", path, f); renderPhotos(); },
+        (f) => {
+          const p = formProduct();
+          setFrame(p, "frames", path, f);
+          previewProduct(p, i);
+        });
     }
     if (act === "left") [imgs[i - 1], imgs[i]] = [imgs[i], imgs[i - 1]];
     if (act === "right") [imgs[i + 1], imgs[i]] = [imgs[i], imgs[i + 1]];
@@ -290,11 +295,12 @@
     $("#frOut").disabled = s <= 1.001;
   };
   // tall: the frame has the shape of a Categories carousel panel instead of a 3:4 product card.
-  const openFramer = async (path, frame, onSave, tall = false) => {
+  // preview(frame): shows the store with the framing as it is right now, before pressing Done.
+  const openFramer = async (path, frame, onSave, preview, tall = false) => {
     try {
       const aspect = await aspectOf(path);
       const [z, x, y, t = 0] = frame || [1, 50, 50];
-      fr = { f: [z, x, y, t, aspect], onSave };
+      fr = { f: [z, x, y, t, aspect], onSave, preview };
       frFrame.classList.toggle("tall", tall);
       frImg.src = src(path);
       $("#framer").hidden = false;
@@ -302,6 +308,12 @@
     } catch (err) {
       toast(err.message, true);
     }
+  };
+  const frameNow = () => {
+    const r = (n) => Math.round(n * 10) / 10;
+    const [z, x, y, t, a] = fr.f;
+    const f = [z, r(x), r(y), t, a];
+    return isPlain(f) ? null : f;
   };
   const setZoom = (s) => {
     const k = fillOf();
@@ -311,13 +323,10 @@
   };
   const closeFramer = (save) => {
     const done = fr;
+    const f = done && frameNow();
     fr = null;
     $("#framer").hidden = true;
-    if (!save || !done) return;
-    const r = (n) => Math.round(n * 10) / 10;
-    const [z, x, y, t, a] = done.f;
-    const f = [z, r(x), r(y), t, a];
-    done.onSave(isPlain(f) ? null : f);
+    if (save && done) done.onSave(f);
   };
   $("#frZoom").addEventListener("input", (e) => setZoom(Number(e.target.value)));
   $("#frIn").addEventListener("click", () => setZoom(shown() + 0.1));
@@ -327,6 +336,7 @@
   $("#frTurn").addEventListener("click", () => { fr.f = turn(fr.f); drawFramer(); });
   $("#frReset").addEventListener("click", () => { fr.f = [1, 50, 50, 0, fr.f[4]]; setZoom(1); });
   $("#frDone").addEventListener("click", () => closeFramer(true));
+  $("#frPreview").addEventListener("click", () => fr.preview(frameNow()));
   $("#framer").addEventListener("click", (e) => { if (e.target.closest("[data-fclose]")) closeFramer(false); });
   frFrame.addEventListener("wheel", (e) => { e.preventDefault(); setZoom(shown() - e.deltaY * 0.002); }, { passive: false });
   // Dragging moves the photo with the finger. Position is a % of the room between photo and frame, whether
@@ -384,16 +394,32 @@
     renderFields();
   });
 
-  $("#editForm").addEventListener("submit", (e) => {
-    e.preventDefault();
+  const readForm = () => {
     readFields();
-    const err = $("#edErr");
     draft.name = $("#edName").value.trim();
     const priceVal = $("#edPrice").value.trim();
     draft.price = priceVal === "" ? null : Number(priceVal);
     draft.sold = $("#edSold").value === "yes";
     draft.drop = $("#edDrop").value || thisMonth();
     draft.note = $("#edNote").value.trim();
+  };
+  // Copy of the product as the form shows it now, for the preview.
+  const formProduct = () => {
+    readForm();
+    const p = JSON.parse(JSON.stringify(draft));
+    delete p.removed;
+    if (!p.name) p.name = "Product name";
+    return p;
+  };
+  $("#edPreview").addEventListener("click", () => {
+    if (!draft.images.length) return toast("Add at least one photo to see the preview.", true);
+    previewProduct(formProduct());
+  });
+
+  $("#editForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    readForm();
+    const err = $("#edErr");
     if (!draft.name) { err.textContent = "Give the product a name."; err.hidden = false; return; }
     if (!draft.images.length) { err.textContent = "Add at least one photo."; err.hidden = false; return; }
     if (draft.frames) {
@@ -448,7 +474,8 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (!$("#framer").hidden) closeFramer(false);
+    if (!$("#preview").hidden) closePreview();
+    else if (!$("#framer").hidden) closeFramer(false);
     else if (!$("#editor").hidden) closeEditor();
   });
 
@@ -469,7 +496,7 @@
       const pool = byNewest(catalog.products).filter((p) => p.cat === c.slug).flatMap((p) => p.images.map((path) => [path, frameOf(p, path)]));
       return `
         <section class="cover-cat" data-cat="${c.slug}">
-          <h2><img src="assets/img/logos/${c.slug}.png" alt="">${esc(c.name)}</h2>
+          <h2><img src="assets/img/logos/${c.slug}.png" alt="">${esc(c.name)}<button type="button" class="btn ghost" data-preview>Preview</button></h2>
           <div class="cover-picked">${picked.length ? picked.map((path, i) => `
             <div class="photo" data-i="${i}">
               <span class="photo-img" data-act="fit" title="Zoom / move">${photo(path, (c.coverFrames || {})[path])}</span>
@@ -493,6 +520,7 @@
     const sec = e.target.closest(".cover-cat");
     if (!sec) return;
     const c = catBySlug(sec.dataset.cat);
+    if (e.target.closest("[data-preview]")) return previewCovers(c);
     c.covers = c.covers || [];
     const pick = e.target.closest(".cover-pool button");
     const tool = e.target.closest("[data-act]");
@@ -512,7 +540,12 @@
       const box = tool.closest(".photo"), i = Number(box.dataset.i);
       const act = tool.dataset.act, path = c.covers[i];
       if (act === "fit") {
-        return openFramer(path, (c.coverFrames || {})[path], (f) => { setFrame(c, "coverFrames", path, f); changedCovers(); }, true);
+        return openFramer(path, (c.coverFrames || {})[path], (f) => { setFrame(c, "coverFrames", path, f); changedCovers(); },
+          (f) => {
+            const x = JSON.parse(JSON.stringify(c));
+            setFrame(x, "coverFrames", path, f);
+            previewCovers(x);
+          }, true);
       }
       if (act === "left") [c.covers[i - 1], c.covers[i]] = [c.covers[i], c.covers[i - 1]];
       if (act === "right") [c.covers[i + 1], c.covers[i]] = [c.covers[i], c.covers[i + 1]];
@@ -529,6 +562,86 @@
     coversChanged = true;
     setDirty(true);
     renderCovers();
+  });
+
+  // ---------- preview: the real store pages with the unpublished changes, in a phone or desktop window ----------
+  // The store page reads window.corvoPreview from here (see frame.js). Nothing is saved or published.
+  const pvFrame = $("#pvFrame"), pvStage = $("#pvStage");
+  const PV_SIZE = { phone: [390, 760], desktop: [1280, 800] };
+  let pv = null; // { product, photo, cat, view, size }
+  const previewCatalog = (product, cover) => {
+    const d = JSON.parse(JSON.stringify(catalog));
+    if (product) {
+      const at = d.products.findIndex((p) => p.id === product.id);
+      at >= 0 ? (d.products[at] = product) : d.products.push(product);
+    }
+    if (cover) d.categories[d.categories.findIndex((c) => c.slug === cover.slug)] = cover;
+    // Photos that aren't on the site yet are shown from memory.
+    const keys = (o) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [src(k), v]));
+    d.products.forEach((p) => { p.images = p.images.map(src); if (p.frames) p.frames = keys(p.frames); });
+    d.categories.forEach((c) => {
+      if (c.covers) c.covers = c.covers.map(src);
+      if (c.coverFrames) c.coverFrames = keys(c.coverFrames);
+    });
+    return d;
+  };
+  const sizePreview = () => {
+    if (!pv) return;
+    const [w, h] = PV_SIZE[pv.size];
+    const k = Math.min(1, pvStage.clientWidth / w, pvStage.clientHeight / h);
+    pvFrame.style.cssText = `width:${w}px;height:${h}px;transform:scale(${k});left:${(pvStage.clientWidth - w * k) / 2}px`;
+  };
+  const showPreview = () => {
+    $("#preview").hidden = false;
+    $("#pvViews").hidden = !pv.product;
+    $("#pvViews").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === pv.view));
+    $("#pvSizes").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.s === pv.size));
+    sizePreview();
+    const q = pv.product ? (pv.view === "page" ? `item=${pv.product.id}` : `c=${pv.product.cat}`) : `show=${pv.cat}`;
+    pvFrame.src = `${pv.product ? "shop" : "categories"}.html?${q}&preview=${Date.now()}`;
+  };
+  const startSize = () => (window.innerWidth < 760 ? "phone" : "desktop");
+  const previewProduct = (product, photo = 0) => {
+    window.corvoPreview = previewCatalog(product);
+    // A photo that isn't the main one only shows on the product page.
+    pv = { product, photo, view: photo ? "page" : "card", size: startSize() };
+    showPreview();
+  };
+  const previewCovers = (c) => {
+    window.corvoPreview = previewCatalog(null, JSON.parse(JSON.stringify(c)));
+    pv = { cat: c.slug, size: startSize() };
+    showPreview();
+  };
+  const closePreview = () => {
+    pv = null;
+    $("#preview").hidden = true;
+    pvFrame.src = "about:blank";
+    delete window.corvoPreview;
+  };
+  pvFrame.addEventListener("load", () => {
+    const doc = pvFrame.contentDocument;
+    if (!pv || !doc || !doc.body || pvFrame.contentWindow.location.href === "about:blank") return;
+    // Looking only: ordering and messaging are switched off in the preview.
+    const st = doc.createElement("style");
+    st.textContent = ".quick-buy, #mAdd, #mWa, .cart-btn { pointer-events: none !important; }";
+    doc.head.append(st);
+    if (!pv.product) return;
+    if (pv.view === "card") {
+      const card = doc.querySelector(`.card[data-id="${pv.product.id}"]`);
+      if (card) card.scrollIntoView({ block: "center", behavior: "instant" });
+    } else if (pv.photo) {
+      const thumb = doc.querySelectorAll("#mThumbs button")[pv.photo];
+      if (thumb) thumb.click();
+    }
+  });
+  window.addEventListener("resize", sizePreview);
+  $("#preview").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if ("pclose" in b.dataset) return closePreview();
+    if (b.dataset.v) pv.view = b.dataset.v;
+    if (b.dataset.s) pv.size = b.dataset.s;
+    showPreview();
   });
 
   // ---------- publish: one commit with the catalogue, new photos and deletions ----------

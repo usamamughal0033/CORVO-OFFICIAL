@@ -139,6 +139,15 @@ main { padding: 18px 20px 80px; }
 .framer-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 20px 14px; }
 .framer-quick .btn { padding: 9px 4px; font-size: 11px; letter-spacing: .04em; }
 
+/* store preview */
+.preview { position: fixed; inset: 0; z-index: 75; display: flex; flex-direction: column; background: #1a1a1a; }
+.preview-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 12px 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.preview-bar h2 { font-size: 15px; }
+.preview-bar .btn { margin-left: auto; }
+.preview-stage { flex: 1; min-height: 0; margin: 16px; position: relative; overflow: hidden; }
+.preview-stage iframe { position: absolute; top: 0; border: 0; background: #000; transform-origin: 0 0; }
+.cover-cat h2 .btn { margin-left: auto; font-family: var(--f); padding: 8px 12px; font-size: 11px; }
+
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; max-width: calc(100% - 32px); padding: 12px 18px; background: var(--fg); color: #000; font-size: 13px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
 .toast.bad { background: var(--bad); }
 
@@ -156,7 +165,13 @@ main { padding: 18px 20px 80px; }
   .editor-body { padding: 14px; }
   .editor-foot { padding: 12px 14px; gap: 8px; }
   .editor-foot .grow { display: none; }
-  .editor-foot .btn { flex: 1; padding: 11px 8px; font-size: 11px; letter-spacing: .04em; }
+  .editor-foot .btn { flex: 1; padding: 11px 4px; font-size: 10.5px; letter-spacing: .02em; }
+  .editor-foot .btn.danger { white-space: normal; line-height: 1.1; }
+  .preview-bar { padding: 10px 14px; gap: 8px 10px; }
+  .preview-bar h2 { display: none; }
+  .preview-bar .chips button { padding: 7px 8px; font-size: 10.5px; letter-spacing: .02em; }
+  .preview-bar .btn { margin: 0; flex: 1; }
+  .preview-stage { margin: 10px; }
   .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cover-picked .photo { width: calc(33% - 8px); }
 }

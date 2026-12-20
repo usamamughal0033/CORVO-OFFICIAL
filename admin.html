@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/admin.css?v=6">
+<link rel="stylesheet" href="assets/css/admin.css?v=7">
 </head>
 <body>
 
@@ -101,6 +101,7 @@
     <footer class="editor-foot">
       <button type="button" class="btn danger" id="edDelete">Delete product</button>
       <span class="grow"></span>
+      <button type="button" class="btn ghost" id="edPreview">Preview</button>
       <button type="button" class="btn ghost" data-close>Cancel</button>
       <button type="submit" class="btn solid" id="edSave">Save</button>
     </footer>
@@ -124,13 +125,24 @@
       <button type="button" class="btn ghost" id="frFill">Fill frame</button>
       <button type="button" class="btn ghost" id="frTurn">Rotate ⟳</button>
     </div>
-    <div class="editor-foot"><button type="button" class="btn ghost" id="frReset">Original</button><span class="grow"></span><button type="button" class="btn ghost" data-fclose>Cancel</button><button type="button" class="btn solid" id="frDone">Done</button></div>
+    <div class="editor-foot"><button type="button" class="btn ghost" id="frReset">Original</button><span class="grow"></span><button type="button" class="btn ghost" id="frPreview">Preview</button><button type="button" class="btn ghost" data-fclose>Cancel</button><button type="button" class="btn solid" id="frDone">Done</button></div>
   </div>
+</div>
+
+<!-- Store preview with unpublished changes -->
+<div class="preview" id="preview" hidden>
+  <div class="preview-bar">
+    <h2>Preview</h2>
+    <div class="chips" id="pvViews"><button type="button" data-v="card">Shop card</button><button type="button" data-v="page">Product page</button></div>
+    <div class="chips" id="pvSizes"><button type="button" data-s="phone">Phone</button><button type="button" data-s="desktop">Desktop</button></div>
+    <button type="button" class="btn solid" data-pclose>Back to editing</button>
+  </div>
+  <div class="preview-stage" id="pvStage"><iframe id="pvFrame" title="Store preview"></iframe></div>
 </div>
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="assets/js/frame.js?v=1"></script>
-<script src="assets/js/admin.js?v=6"></script>
+<script src="assets/js/frame.js?v=2"></script>
+<script src="assets/js/admin.js?v=7"></script>
 </body>
 </html>

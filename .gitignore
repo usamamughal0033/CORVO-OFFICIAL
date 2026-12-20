@@ -21,3 +21,6 @@
 /assets/LOGOS/
 /assets/FONTS/*.zip
 /assets/FONTS/Tondo*
+# Business spreadsheets (purchase prices): never upload
+*.xls*
+*.csv

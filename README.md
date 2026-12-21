@@ -1,4 +1,4 @@
-# CORVO — thrift community website
+# CORVO — thrift store website
 
 Plain HTML/CSS/JS. Nothing to install and no build step.
 

@@ -7,12 +7,15 @@
   const IMG_DIR = "assets/img/products";
   const TOKEN_KEY = "corvo-admin-token";
   const MIN_W = 1200, MIN_H = 1600, MAX_SIDE = 3200, QUALITY = 0.82; // uploads are shrunk, never cropped, but stay big enough to fill a 1200 x 1600 card
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-  const monthLabel = (k) => (k ? `${MONTHS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}` : "");
+  // New Arrivals: each piece is new for 3 months from its own upload date (p.added). Keep in step with main.js.
+  const NEW_MONTHS = 3;
+  const newUntil = (added) => { const d = new Date(added); d.setMonth(d.getMonth() + NEW_MONTHS); return d; };
+  const isNew = (p) => !!p.added && new Date() < newUntil(p.added);
+  const dayLabel = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const dayValue = (added) => { if (!added) return ""; const d = new Date(added); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
   let token = "";
   let catalog = null;          // { categories, products }
@@ -76,7 +79,7 @@
     return b64 ? `data:image/jpeg;base64,${b64}` : path;
   };
   const byNewest = (list) => list.map((p, i) => [p, i])
-    .sort(([a, i], [b, j]) => (b.drop || "").localeCompare(a.drop || "") || (b.added || "").localeCompare(a.added || "") || i - j)
+    .sort(([a, i], [b, j]) => (b.added || "").localeCompare(a.added || "") || i - j)
     .map(([p]) => p);
   // Zoom, position and rotation are settings next to the photo (see frame.js); the photo file never changes.
   const F = window.corvoFrame;
@@ -161,19 +164,19 @@
     $("#grid").innerHTML = list.length ? list.map((p) => `
       <button class="tile" data-id="${p.id}">
         <span class="tile-img">${p.images[0] ? `${photo(p.images[0], frameOf(p, p.images[0]), 'loading="lazy"')}` : ""}
-          ${p.sold ? '<span class="badge">Sold</span>' : p.drop === thisMonth() ? '<span class="badge new">New</span>' : ""}
+          ${p.sold ? '<span class="badge">Sold</span>' : isNew(p) ? '<span class="badge new">New</span>' : ""}
           ${changed.has(p.id) ? '<span class="badge changed">Edited</span>' : ""}</span>
         <b>${esc(p.name)}</b>
-        <small>${p.id} · Rs ${p.price ?? ""} · ${monthLabel(p.drop)}</small>
+        <small>${p.id} · Rs ${p.price ?? ""} ${isNew(p) ? ` · new until ${dayLabel(newUntil(p.added))}` : ""}</small>
       </button>`).join("") : '<p class="empty">No products match.</p>';
   };
 
   // ---------- editor ----------
   let draft = null;     // working copy of the product being edited
-  let isNew = false;
+  let fresh = false;     // true while a new product is being added
 
-  const openEditor = (p, fresh = false) => {
-    isNew = fresh;
+  const openEditor = (p, adding = false) => {
+    fresh = adding;
     draft = JSON.parse(JSON.stringify(p));
     draft.details = draft.details || {};
     $("#edTitle").textContent = fresh ? "New product" : `Edit ${p.id}`;
@@ -184,7 +187,8 @@
     $("#edName").value = draft.name;
     $("#edPrice").value = draft.price ?? "";
     $("#edSold").value = draft.sold ? "yes" : "no";
-    $("#edDrop").value = draft.drop || thisMonth();
+    $("#edAdded").value = dayValue(draft.added);
+    showTimer();
     $("#edNote").value = draft.note || "";
     $("#edDelete").hidden = fresh;
     $("#edErr").hidden = true;
@@ -194,6 +198,13 @@
     document.body.style.overflow = "hidden";
     setTimeout(() => $("#edName").focus(), 50);
   };
+  const showTimer = () => {
+    const day = $("#edAdded").value;
+    const until = day && newUntil(`${day}T12:00`);
+    $("#edTimer").textContent = !day ? "Not in New Arrivals"
+      : new Date() < until ? `In New Arrivals until ${dayLabel(until)}` : `Left New Arrivals on ${dayLabel(until)}`;
+  };
+  $("#edAdded").addEventListener("input", showTimer);
   const closeEditor = () => {
     // Closing without saving: forget photos added in this edit that no saved product uses.
     if (draft) {
@@ -401,7 +412,10 @@
     const priceVal = $("#edPrice").value.trim();
     draft.price = priceVal === "" ? null : Number(priceVal);
     draft.sold = $("#edSold").value === "yes";
-    draft.drop = $("#edDrop").value || thisMonth();
+    // Same day: keep the exact upload time. Another day: the 3 months start again from noon that day.
+    const day = $("#edAdded").value;
+    if (day !== dayValue(draft.added)) draft.added = day ? new Date(`${day}T12:00`).toISOString() : "";
+    delete draft.drop; // old monthly drops
     draft.note = $("#edNote").value.trim();
   };
   // Copy of the product as the form shows it now, for the preview.
@@ -436,10 +450,10 @@
     });
     delete draft.removed;
 
-    if (isNew) catalog.products.push(draft);
+    if (fresh) catalog.products.push(draft);
     else catalog.products[catalog.products.findIndex((p) => p.id === draft.id)] = draft;
     changed.add(draft.id);
-    isNew = false;
+    fresh = false;
     const id = draft.id;
     draft = null;
     closeEditor();
@@ -466,7 +480,7 @@
     const cat = catBySlug(filter) || cats()[0];
     openEditor({
       id: nextId(cat), cat: cat.slug, name: "", price: 5000, size: "", condition: "", details: {}, note: "",
-      sold: false, drop: thisMonth(), added: new Date().toISOString(), ig: "", images: [],
+      sold: false, added: new Date().toISOString(), ig: "", images: [],
     }, true);
   });
 

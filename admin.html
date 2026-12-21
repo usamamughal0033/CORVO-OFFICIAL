@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/admin.css?v=8">
+<link rel="stylesheet" href="assets/css/admin.css?v=9">
 </head>
 <body>
 
@@ -86,7 +86,7 @@
       <div class="row three">
         <label>Price (Rs)<input id="edPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
         <label>Stock<select id="edSold"><option value="no">In stock</option><option value="yes">Sold</option></select></label>
-        <label>Drop month<input id="edDrop" type="month"></label>
+        <label>Upload date<input id="edAdded" type="date"><small class="timer" id="edTimer"></small></label>
       </div>
 
       <h3>Details</h3>
@@ -143,6 +143,6 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="assets/js/frame.js?v=3"></script>
-<script src="assets/js/admin.js?v=8"></script>
+<script src="assets/js/admin.js?v=9"></script>
 </body>
 </html>

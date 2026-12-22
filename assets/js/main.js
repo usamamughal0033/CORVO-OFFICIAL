@@ -54,6 +54,18 @@
     window.corvoFrame.html(src, frame, `class="${cls}" alt="${alt}" loading="lazy" decoding="async"
       onerror="this.onerror=null;this.src='${fallback(seed)}'"`);
 
+  // A link to one of the info tabs (#how, #size, #check ...) opens that tab.
+  const openTab = () => {
+    const d = location.hash && document.getElementById(location.hash.slice(1));
+    if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "center" }); }
+  };
+  addEventListener("hashchange", openTab);
+  addEventListener("load", openTab);
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (a && a.getAttribute("href") === location.hash) setTimeout(openTab);
+  });
+
   // ---------- search engines ----------
   // Each category and each piece gets its own title, description, address and Google product data.
   const SITE = "https://corvoofficial.com/";

@@ -54,6 +54,43 @@
     window.corvoFrame.html(src, frame, `class="${cls}" alt="${alt}" loading="lazy" decoding="async"
       onerror="this.onerror=null;this.src='${fallback(seed)}'"`);
 
+  // ---------- search engines ----------
+  // Each category and each piece gets its own title, description, address and Google product data.
+  const SITE = "https://corvoofficial.com/";
+  const CAT_SEO = {
+    cage: ["Thrift Shirts, Tees & Polos in Pakistan", "Shop one-of-one thrift shirts, tees, polos and jackets. Pre-loved branded tops, picked by hand and delivered across Pakistan."],
+    base: ["Thrift Jeans, Cargos & Jorts in Pakistan", "Shop one-of-one thrift jeans, cargo pants and jorts: baggy, distressed and washed denim, picked by hand. Delivery across Pakistan."],
+    lace: ["Thrift Sneakers, Boots & Shoes in Pakistan", "Shop one-of-one pre-loved sneakers, boots and shoes, checked and photographed by us. Delivery across Pakistan."],
+    essentials: ["Thrift Caps, Belts, Ties & Sunglasses", "Shop one-of-one caps, belts, ties and sunglasses to finish the fit. Pre-loved accessories, picked by hand. Delivery across Pakistan."],
+    ore: ["Pendants, Chains & Rings in Pakistan", "Shop one-of-one pendants, chains, rings and bracelets. Statement jewelry, picked by hand. Delivery across Pakistan."],
+    relic: ["Antiques & Decor: Plates, Clocks & More", "Shop one-of-one antiques and decor: collector plates, clocks, carvings and vinyl records. Delivery across Pakistan."],
+  };
+  const headTag = (sel, tag, attrs) => {
+    let el = document.head.querySelector(sel);
+    if (!el) { el = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v)); document.head.appendChild(el); }
+    return el;
+  };
+  const seo = ({ title, desc, path, image, data }) => {
+    const url = SITE + path;
+    document.title = title;
+    headTag('meta[name="description"]', "meta", { name: "description" }).content = desc;
+    headTag('link[rel="canonical"]', "link", { rel: "canonical" }).href = url;
+    [["og:title", title], ["og:description", desc], ["og:url", url], ["og:image", image || SITE + "assets/img/og.jpg"]]
+      .forEach(([k, v]) => (headTag(`meta[property="${k}"]`, "meta", { property: k }).content = v));
+    const old = document.getElementById("ldItem");
+    if (old) old.remove();
+    if (data) headTag("#ldItem", "script", { id: "ldItem", type: "application/ld+json" }).textContent = JSON.stringify(data);
+  };
+  const productData = (p, cat) => ({
+    "@context": "https://schema.org", "@type": "Product", name: p.name, sku: p.id,
+    image: imagesFor(p).filter((s) => !s.startsWith("http")).map((s) => SITE + s),
+    description: `${p.name}. One-of-one thrift piece from ${cat.name}${p.condition ? `, condition: ${p.condition}` : ""}. Delivery across Pakistan.`,
+    category: cat.name,
+    offers: { "@type": "Offer", url: `${SITE}shop.html?item=${p.id}`, priceCurrency: "PKR", price: p.price,
+      availability: p.sold ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+      itemCondition: "https://schema.org/UsedCondition", seller: { "@type": "Organization", name: "CORVO" } },
+  });
+
   // Opening the files directly (file://) makes Chrome reject URL updates; never let that break the page.
   const setUrl = (u) => { try { history.replaceState(null, "", u); } catch (_) {} };
 
@@ -400,12 +437,24 @@
     const catMenu = $("#catMenu");
 
     const wall = $("#wall");
+    // Title and description of the list that is open (category, New Arrivals or the whole shop).
+    const listSeo = () => {
+      const cat = catBySlug(active);
+      const q = new URLSearchParams();
+      if (view === "new") q.set("v", "new");
+      if (cat) q.set("c", cat.slug);
+      const path = "shop.html" + (q.toString() ? "?" + q : "");
+      if (cat) seo({ title: `${CAT_SEO[cat.slug] ? CAT_SEO[cat.slug][0] : cat.name} | CORVO`, desc: CAT_SEO[cat.slug] ? CAT_SEO[cat.slug][1] : cat.tag, path });
+      else if (view === "new") seo({ title: "New Arrivals: Fresh Thrift Finds | CORVO", desc: "The newest one-of-one pieces at CORVO: thrift clothing, sneakers, accessories and jewelry added in the last three months. Delivery across Pakistan.", path });
+      else seo({ title: "Shop Thrift Clothing, Shoes & Jewelry | CORVO", desc: "Shop the full CORVO collection: pre-loved shirts, jeans, sneakers, accessories, jewelry and antiques. One of each, no restocks. Delivery across Pakistan.", path });
+    };
     const render = () => {
       const all = inView(view);
       const list = active === "all" ? all : all.filter((p) => p.cat === active);
       const cat = catBySlug(active);
       $("#shopBadge").src = badge(cat ? cat.slug : "corvo");
       $("#shopTitle").textContent = cat ? cat.name : "Shop";
+      listSeo();
       $("#shopCount").textContent = `${String(forSale(list)).padStart(2, "0")} available`;
       views.querySelectorAll("button").forEach((b) => {
         b.classList.toggle("on", b.dataset.v === view);
@@ -510,6 +559,9 @@
       const u = new URL(location.href);
       u.searchParams.set("item", p.id);
       setUrl(u);
+      const first = imagesFor(p)[0];
+      seo({ title: `${p.name} | CORVO`, path: `shop.html?item=${p.id}`, image: first.startsWith("http") ? "" : SITE + first, data: productData(p, cat),
+        desc: `${p.name}: one-of-one thrift piece from ${cat.name}. ${p.sold ? "Sold. Ask us for similar pieces." : "Order online at CORVO."} Delivery across Pakistan.` });
     };
     // Modal "Add to cart": adds the piece, then becomes "View cart".
     const syncAdd = () => {
@@ -540,6 +592,7 @@
       const u = new URL(location.href);
       u.searchParams.delete("item");
       setUrl(u);
+      listSeo();
     };
 
     wall.addEventListener("click", (e) => {

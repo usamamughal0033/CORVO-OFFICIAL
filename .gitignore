@@ -13,6 +13,8 @@
 !/assets/
 !/README.md
 !/CNAME
+!/robots.txt
+!/sitemap.xml
 !/.gitignore
 !/.gitattributes
 # Raw photo/video library: never upload (11 GB). Only the web-sized copies in assets/img/ are published.

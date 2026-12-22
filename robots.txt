@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /checkout.html
+Disallow: /CORVO_LINKTREE.html
+
+Sitemap: https://corvoofficial.com/sitemap.xml

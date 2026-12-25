@@ -11,8 +11,8 @@ window.CORVO = {
   // Delivery (PostEx): free in Lahore, free in Pakistan from freeFrom rupees, otherwise charge. No cash on delivery.
   // The same rules are written in terms.html, index.html, about.html and links.html.
   delivery: { freeCity: "Lahore", freeFrom: 2000, charge: 350 },
-  // Website orders are emailed here through FormSubmit (formsubmit.co). The first order sends
-  // an activation email to this address; click the link in it once and orders start arriving.
-  // Each order email has a one-tap WhatsApp link that asks the customer to confirm.
-  orderEmail: "sammughal0321@gmail.com",
+  // Orders come on WhatsApp only. To also get them by email, put the address here: checkout then asks for
+  // the customer's email and sends both copies through FormSubmit (formsubmit.co). The first order sends
+  // an activation email to this address; its link must be clicked once before orders arrive.
+  orderEmail: "",
 };

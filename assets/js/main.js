@@ -833,6 +833,8 @@
     document.addEventListener("cart", showSummary);
     form.city.addEventListener("input", showSummary);
     form.city.addEventListener("change", showSummary);
+    // Email parts of the page show only while order emails are on (orderEmail in config.js).
+    document.querySelectorAll("[data-order-email]").forEach((el) => (el.hidden = !C.orderEmail));
     // The thank-you page is kept with this step, so coming back from WhatsApp shows it again.
     const showDone = ({ no, email, wa, mailed }) => {
       $("#coGrid").hidden = true;
@@ -853,7 +855,7 @@
     // The customer's WhatsApp message: each piece is its name and link, then the totals and where to send it.
     const orderText = (d, items, total) =>
       `${items.map((p) => `${p.name}\n${itemUrl(p)}`).join("\n\n")}\n\n${total}\n\n` +
-      `Name: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nCity: ${d.city}\nAddress: ${d.address}` +
+      `Name: ${d.name}\nWhatsApp: ${d.phone}\n${C.orderEmail ? `Email: ${d.email}\n` : ""}City: ${d.city}\nAddress: ${d.address}` +
       (d.note ? `\nNote: ${d.note}` : "");
     // 03XX XXXXXXX → 923XXXXXXXXX for wa.me links.
     const waNumber = (phone) => {
@@ -896,10 +898,10 @@
       form.querySelectorAll(".bad").forEach((el) => el.classList.remove("bad"));
       const d = Object.fromEntries(new FormData(form));
       Object.keys(d).forEach((k) => (d[k] = String(d[k]).trim()));
-      // Required fields, a full-length phone number and a valid email.
-      const bad = ["name", "phone", "email", "city", "address"].filter((k) => !d[k]);
+      // Required fields, a full-length phone number and, when order emails are on, a valid email.
+      const bad = ["name", "phone", ...(C.orderEmail ? ["email"] : []), "city", "address"].filter((k) => !d[k]);
       if (d.phone && d.phone.replace(/\D/g, "").length < 10 && !bad.includes("phone")) bad.push("phone");
-      if (d.email && !form.email.checkValidity()) bad.push("email");
+      if (C.orderEmail && d.email && !form.email.checkValidity()) bad.push("email");
       if (bad.length) {
         bad.forEach((k) => form[k].classList.add("bad"));
         err.textContent = "Please fill in the highlighted fields.";
@@ -924,6 +926,8 @@
       cart.clear();
       showDone(done);
       scrollTo(0, 0);
+      if (!tab) location.href = wa; // no new tab allowed: use this one, Back shows the thank-you page
+      if (!C.orderEmail) return; // orders are on WhatsApp only
       const common = { _template: "table", _captcha: "false", Order: no };
       const details = {
         Delivery: f ? price(f) : "Free",
@@ -959,7 +963,6 @@
         setState("replaceState", { ...history.state, done });
         showDone(done);
       }).catch((e) => console.warn("Customer order email not sent:", e.message));
-      if (!tab) location.href = wa; // no new tab allowed: use this one, Back shows the thank-you page
     });
   }
 

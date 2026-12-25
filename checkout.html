@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=89">
+<link rel="stylesheet" href="assets/css/style.css?v=90">
 </head>
 <body data-page="checkout">
 <main class="checkout">
@@ -32,7 +32,7 @@
       <h2>Your details</h2>
       <label>Full name *<input name="name" autocomplete="name" required></label>
       <label>WhatsApp number *<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="03XX XXXXXXX"></label>
-      <label>Email * <small>(your order confirmation is sent here)</small><input name="email" type="email" autocomplete="email" required></label>
+      <label data-order-email hidden>Email * <small>(your order confirmation is sent here)</small><input name="email" type="email" autocomplete="email"></label>
       <label>City *<input name="city" autocomplete="address-level2" required></label>
       <label>Full address *<textarea name="address" autocomplete="street-address" rows="3" required placeholder="House, street, area"></textarea></label>
       <label>Note <small>(optional)</small><textarea name="note" rows="2" placeholder="Anything we should know"></textarea></label>
@@ -41,7 +41,7 @@
         <h3>What happens next</h3>
         <ol>
           <li>WhatsApp opens with your order already written. Tap Send to confirm it.</li>
-          <li>You also get an order confirmation by email.</li>
+          <li data-order-email hidden>You also get an order confirmation by email.</li>
           <li>We share the payment details on WhatsApp. No cash on delivery. Send us a screenshot once paid.</li>
           <li>We verify it and ship the same day, or the next day at the latest. You get a PostEx tracking number.</li>
         </ol>
@@ -76,9 +76,9 @@
     <a class="btn solid" href="shop.html"><span>Shop the full collection</span><span>→</span></a>
   </section>
 </main>
-<script src="assets/js/config.js?v=83"></script>
+<script src="assets/js/config.js?v=84"></script>
 <script>document.write('<script src="assets/js/products.js?t=' + Math.floor(Date.now() / 60000) + '"><\/script>');</script>
 <script src="assets/js/frame.js?v=3"></script>
-<script src="assets/js/main.js?v=99"></script>
+<script src="assets/js/main.js?v=100"></script>
 </body>
 </html>

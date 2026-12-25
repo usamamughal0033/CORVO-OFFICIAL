@@ -850,8 +850,9 @@
 
     const itemLine = (p) => `${p.name} (${p.id})${p.size ? ` — ${p.size}` : ""} — ${price(p.price)}`;
     const itemList = (items) => items.map((p) => `• ${itemLine(p)}`).join("\n");
-    const orderText = (no, d, items, total) =>
-      `Order ${no}\n${itemList(items)}\n${total}\n\n` +
+    // The customer's WhatsApp message: each piece is its name and link, then the totals and where to send it.
+    const orderText = (d, items, total) =>
+      `${items.map((p) => `${p.name}\n${itemUrl(p)}`).join("\n\n")}\n\n${total}\n\n` +
       `Name: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nCity: ${d.city}\nAddress: ${d.address}` +
       (d.note ? `\nNote: ${d.note}` : "");
     // 03XX XXXXXXX → 923XXXXXXXXX for wa.me links.
@@ -864,7 +865,7 @@
     // Step 1 of the WhatsApp process: CORVO asks the customer to confirm. The order email gives the
     // store a one-tap link that opens this message in a chat with the customer.
     const confirmRequest = (no, d, items, total) =>
-      `Assalam o Alaikum ${d.name}! 👋\n\nThank you for shopping with *CORVO*. We've received your order *${no}*:\n\n` +
+      `Assalam o Alaikum ${d.name}!\n\nThank you for shopping with *CORVO*. We've received your order *${no}*:\n\n` +
       `${itemList(items)}\n\n${total}\n*Delivery to:* ${d.address}, ${d.city}\n\n` +
       `Payment is in advance, no cash on delivery. We ship with PostEx and send you the tracking number.\nOrder terms: https://corvoofficial.com/terms.html\n\nPlease reply *YES* to confirm your order and we'll share the payment details with you.\n\n— Team CORVO`;
     // Sent to the customer's inbox by FormSubmit as soon as the order is placed.
@@ -917,10 +918,10 @@
       const f = fee(d.city) || 0;
       const total = price(cart.total() + f);
       const totals = `Subtotal: ${price(cart.total())}\nDelivery: ${f ? price(f) : "Free"}\nTotal: ${total}`;
-      const text = orderText(no, d, items, totals);
+      const text = orderText(d, items, totals);
       // WhatsApp is the order itself, so it opens right away with the tap (phones block it later).
       // The email is a copy: it goes out behind it and can never stop an order.
-      const wa = waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it. ✅\n\n${text}`);
+      const wa = waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it.\n\n${text}`);
       const tab = window.open(wa, "_blank");
       if (tab) tab.opener = null;
       const done = { no, email: d.email, wa, mailed: false };
@@ -973,7 +974,7 @@
   // ---------- CONTACT ----------
   if (page === "contact") {
     const links = {
-      wa: waLink("Hi CORVO! 👋"),
+      wa: waLink("Hi CORVO!"),
       mail: `mailto:${C.email}`,
       ig: C.instagram,
     };
@@ -988,6 +989,6 @@
   if (reopen.length && !stack.length) syncLayers(reopen);
 
   // Footer contacts wherever present.
-  document.querySelectorAll("[data-wa]").forEach((a) => (a.href = waLink("Hi CORVO! 👋")));
+  document.querySelectorAll("[data-wa]").forEach((a) => (a.href = waLink("Hi CORVO!")));
   document.querySelectorAll("[data-mail]").forEach((a) => (a.href = `mailto:${C.email}`));
 })();

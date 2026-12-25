@@ -868,20 +868,8 @@
       `Assalam o Alaikum ${d.name}!\n\nThank you for shopping with *CORVO*. We've received your order *${no}*:\n\n` +
       `${itemList(items)}\n\n${total}\n*Delivery to:* ${d.address}, ${d.city}\n\n` +
       `Payment is in advance, no cash on delivery. We ship with PostEx and send you the tracking number.\nOrder terms: https://corvoofficial.com/terms.html\n\nPlease reply *YES* to confirm your order and we'll share the payment details with you.\n\n— Team CORVO`;
-    // Sent to the customer's inbox by FormSubmit as soon as the order is placed.
-    const customerEmail = (no, d, items, total) =>
-      `Hi ${d.name},\n\nThank you for your order with CORVO! Here are your order details.\n\n` +
-      `Order: ${no}\n${itemList(items)}\n${total}\nDelivering to: ${d.address}, ${d.city}\n\n` +
-      `What happens next:\n` +
-      `1. Confirm your order on WhatsApp with the link below, if you haven't yet.\n` +
-      `2. We'll share the payment details on WhatsApp. Send us a screenshot once you've paid.\n` +
-      `3. We verify your payment and ship the same day, or the next day at the latest. You get a PostEx tracking number.\n\n` +
-      `Order terms: https://corvoofficial.com/terms.html\n\n` +
-      `Confirm on WhatsApp: ${C.whatsappDisplay}\n` +
-      `${waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it.`)}\n\n` +
-      `Thank you for choosing pre-loved.\nTeam CORVO\n${C.instagramHandle}`;
-
-    // Emails the order to the store through FormSubmit (see orderEmail in config.js).
+    // Sends one email through FormSubmit to the store (see orderEmail in config.js); `_cc` copies the customer in.
+    // Its _autoresponse field does not work for forms sent from a script, so the customer's email is a copy.
     // keepalive lets it finish while the phone switches to WhatsApp.
     const sendCopy = async (fields) => {
       const res = await fetch(`https://formsubmit.co/ajax/${C.orderEmail}`, {
@@ -929,15 +917,8 @@
       cart.clear();
       showDone(done);
       scrollTo(0, 0);
-      sendCopy({
-        _subject: `New CORVO order ${no} — ${total}`,
-        _template: "table",
-        _captcha: "false",
-        _replyto: d.email,
-        _autoresponse: customerEmail(no, d, items, totals),
-        Order: no,
-        "Step 1 — ask customer to confirm (tap to open WhatsApp)": `https://wa.me/${waNumber(d.phone)}?text=${encodeURIComponent(confirmRequest(no, d, items, totals))}`,
-        Items: items.map(itemLine).join(" | "),
+      const common = { _template: "table", _captcha: "false", Order: no };
+      const details = {
         Delivery: f ? price(f) : "Free",
         Total: total,
         Name: d.name,
@@ -946,11 +927,31 @@
         City: d.city,
         Address: d.address,
         Note: d.note || "—",
+      };
+      // 1. The store's email, with the one-tap link that asks the customer to confirm.
+      sendCopy({
+        ...common,
+        _subject: `New CORVO order ${no} — ${total}`,
+        _replyto: d.email,
+        "Step 1 — ask customer to confirm (tap to open WhatsApp)": `https://wa.me/${waNumber(d.phone)}?text=${encodeURIComponent(confirmRequest(no, d, items, totals))}`,
+        Items: items.map(itemLine).join(" | "),
+        ...details,
+      }).catch((e) => console.warn("Store order email not sent:", e.message));
+      // 2. The customer's confirmation.
+      sendCopy({
+        ...common,
+        _subject: `Your CORVO order ${no}`,
+        _cc: d.email,
+        _replyto: C.orderEmail,
+        Items: items.map((p) => `${p.name}${p.size ? ` (${p.size})` : ""} ${price(p.price)} ${itemUrl(p)}`).join(" | "),
+        ...details,
+        "What happens next": `Send your order on WhatsApp (${C.whatsappDisplay}) if you haven't yet. We share the payment details there, then ship with PostEx and send you the tracking number.`,
+        "Order terms": "https://corvoofficial.com/terms.html",
       }).then(() => {
         done.mailed = true;
         setState("replaceState", { ...history.state, done });
         showDone(done);
-      }).catch((e) => console.warn("Order email not sent:", e.message));
+      }).catch((e) => console.warn("Customer order email not sent:", e.message));
       if (!tab) location.href = wa; // no new tab allowed: use this one, Back shows the thank-you page
     });
   }

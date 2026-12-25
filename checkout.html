@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=88">
+<link rel="stylesheet" href="assets/css/style.css?v=89">
 </head>
 <body data-page="checkout">
 <main class="checkout">
@@ -55,18 +55,18 @@
   </div>
 
   <section class="co-done" id="coDone" hidden>
-    <p class="live"><i></i> Order received</p>
-    <h2>Thank you!</h2>
+    <p class="live"><i></i> One step left</p>
+    <h2>Send it on WhatsApp</h2>
     <p id="coDoneText"></p>
+    <a class="btn solid co-send" id="coDoneWa" target="_blank" rel="noopener"><span>Send my order on WhatsApp</span><span>↗</span></a>
     <ol class="co-steps">
-      <li class="done">Order placed</li>
-      <li id="coStepEmail"></li>
+      <li class="done">Order details ready</li>
+      <li class="done" id="coStepEmail" hidden></li>
       <li>Send your order on WhatsApp</li>
       <li>Send payment and share the screenshot</li>
       <li>We verify, ship and send your tracking number</li>
     </ol>
     <div class="co-done-actions">
-      <a class="btn solid" id="coDoneWa" target="_blank" rel="noopener"><span>Send my order on WhatsApp</span><span>↗</span></a>
       <a class="btn" href="shop.html"><span>Continue shopping</span><span>→</span></a>
     </div>
   </section>
@@ -79,6 +79,6 @@
 <script src="assets/js/config.js?v=82"></script>
 <script>document.write('<script src="assets/js/products.js?t=' + Math.floor(Date.now() / 60000) + '"><\/script>');</script>
 <script src="assets/js/frame.js?v=3"></script>
-<script src="assets/js/main.js?v=95"></script>
+<script src="assets/js/main.js?v=96"></script>
 </body>
 </html>

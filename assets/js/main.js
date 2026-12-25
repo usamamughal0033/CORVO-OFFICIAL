@@ -834,13 +834,13 @@
     form.city.addEventListener("input", showSummary);
     form.city.addEventListener("change", showSummary);
     // The thank-you page is kept with this step, so coming back from WhatsApp shows it again.
-    const showDone = ({ no, email, wa }) => {
+    const showDone = ({ no, email, wa, mailed }) => {
       $("#coGrid").hidden = true;
       $("#coEmpty").hidden = true;
       $("#coDone").hidden = false;
-      $("#coDoneText").textContent = `Your order ${no} has been received. One last step: WhatsApp opens with your order already written. Tap Send there to confirm it.`;
-      $("#coStepEmail").textContent = `Confirmation sent to ${email}`;
-      $("#coStepEmail").className = "done";
+      $("#coDoneText").textContent = `WhatsApp opens with order ${no} already written. Tap Send there, so it reaches us. Didn't open? Tap the button below.`;
+      $("#coStepEmail").textContent = `Copy sent to ${email}`;
+      $("#coStepEmail").hidden = !mailed; // shown only once the email really went out
       $("#coDoneWa").href = wa;
     };
     if (history.state && history.state.done && !cart.items().length) showDone(history.state.done);
@@ -880,7 +880,20 @@
       `${waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it.`)}\n\n` +
       `Thank you for choosing pre-loved.\nTeam CORVO\n${C.instagramHandle}`;
 
-    form.addEventListener("submit", async (e) => {
+    // Emails the order to the store through FormSubmit (see orderEmail in config.js).
+    // keepalive lets it finish while the phone switches to WhatsApp.
+    const sendCopy = async (fields) => {
+      const res = await fetch(`https://formsubmit.co/ajax/${C.orderEmail}`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(fields),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || String(out.success) !== "true") throw new Error(out.message || res.status);
+    };
+
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
       const err = $("#coError");
       err.hidden = true;
@@ -905,58 +918,39 @@
       const total = price(cart.total() + f);
       const totals = `Subtotal: ${price(cart.total())}\nDelivery: ${f ? price(f) : "Free"}\nTotal: ${total}`;
       const text = orderText(no, d, items, totals);
-      const btn = $("#coPlace");
-      btn.disabled = true;
-      btn.firstElementChild.textContent = "Placing order…";
-      try {
-        // The order is emailed to the store through FormSubmit (see orderEmail in config.js).
-        const res = await fetch(`https://formsubmit.co/ajax/${C.orderEmail}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({
-            _subject: `New CORVO order ${no} — ${total}`,
-            _template: "table",
-            _captcha: "false",
-            _replyto: d.email,
-            _autoresponse: customerEmail(no, d, items, totals),
-            Order: no,
-            "Step 1 — ask customer to confirm (tap to open WhatsApp)": `https://wa.me/${waNumber(d.phone)}?text=${encodeURIComponent(confirmRequest(no, d, items, totals))}`,
-            Items: items.map(itemLine).join(" | "),
-            Delivery: f ? price(f) : "Free",
-            Total: total,
-            Name: d.name,
-            WhatsApp: d.phone,
-            email: d.email,
-            City: d.city,
-            Address: d.address,
-            Note: d.note || "—",
-          }),
-        });
-        const out = await res.json().catch(() => ({}));
-        if (!res.ok || String(out.success) !== "true") throw new Error(out.message || res.status);
-        const wa = waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it. ✅\n\n${text}`);
-        cart.clear();
-        const done = { no, email: d.email, wa };
+      // WhatsApp is the order itself, so it opens right away with the tap (phones block it later).
+      // The email is a copy: it goes out behind it and can never stop an order.
+      const wa = waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it. ✅\n\n${text}`);
+      const tab = window.open(wa, "_blank");
+      if (tab) tab.opener = null;
+      const done = { no, email: d.email, wa, mailed: false };
+      setState("replaceState", { ...history.state, done });
+      cart.clear();
+      showDone(done);
+      scrollTo(0, 0);
+      sendCopy({
+        _subject: `New CORVO order ${no} — ${total}`,
+        _template: "table",
+        _captcha: "false",
+        _replyto: d.email,
+        _autoresponse: customerEmail(no, d, items, totals),
+        Order: no,
+        "Step 1 — ask customer to confirm (tap to open WhatsApp)": `https://wa.me/${waNumber(d.phone)}?text=${encodeURIComponent(confirmRequest(no, d, items, totals))}`,
+        Items: items.map(itemLine).join(" | "),
+        Delivery: f ? price(f) : "Free",
+        Total: total,
+        Name: d.name,
+        WhatsApp: d.phone,
+        email: d.email,
+        City: d.city,
+        Address: d.address,
+        Note: d.note || "—",
+      }).then(() => {
+        done.mailed = true;
         setState("replaceState", { ...history.state, done });
         showDone(done);
-        scrollTo(0, 0);
-        // Open WhatsApp with the full order. If the browser blocks the new tab, use this one.
-        const tab = window.open(wa, "_blank");
-        if (tab) tab.opener = null;
-        else location.href = wa;
-      } catch (e) {
-        // FormSubmit refuses pages opened straight from disk, and holds the first order until the store activates it.
-        const why = location.protocol === "file:"
-          ? "Orders can't be sent from a page opened as a file. Open the site through its web address."
-          : /activat/i.test(e.message) ? "Our order inbox is being set up. Please try again in a few minutes."
-          : "We couldn't send your order just now. Please try again.";
-        console.warn("Order not sent:", e.message);
-        err.innerHTML = `${why} Or <a href="${waLink(`Hi CORVO! I'd like to place this order:\n\n${text}`)}" target="_blank" rel="noopener">send it on WhatsApp</a>.`;
-        err.hidden = false;
-      } finally {
-        btn.disabled = false;
-        btn.firstElementChild.textContent = "Place order";
-      }
+      }).catch((e) => console.warn("Order email not sent:", e.message));
+      if (!tab) location.href = wa; // no new tab allowed: use this one, Back shows the thank-you page
     });
   }
 

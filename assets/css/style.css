@@ -572,3 +572,7 @@ button.btn { width: 100%; text-align: left; }
   .cat-menu > span { display: none; } /* the menu needs the full width for the longer names */
   .ring-label { bottom: 84px; } /* clear of the cart button */
 }
+
+/* ---------- checkout: the one button that sends the order ---------- */
+.co-send { width: 100%; padding: 24px 20px; font-size: 15px; font-weight: 700; }
+.co-steps li[hidden] { display: none; }

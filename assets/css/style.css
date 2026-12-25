@@ -534,3 +534,41 @@ button.btn { width: 100%; text-align: left; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 @media (max-width: 350px) { [data-page="home"] .nav > a:first-child, [data-page="home"] .nav > a:last-child { font-size: 11px; } }
+
+/* ---------- info pop-up (size guide, checks, order terms) ---------- */
+.info-pop { width: min(620px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; overflow: hidden; background: #070707; color: var(--fg); border: 1px solid var(--line); text-transform: none; font-stretch: 100%; }
+.info-pop[open] { animation: info-in .35s var(--out); }
+.info-pop::backdrop { background: rgba(0,0,0,.82); backdrop-filter: blur(14px); }
+@keyframes info-in { from { opacity: 0; transform: translateY(20px); } }
+.info-pop-in { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
+.info-pop header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 14px 14px 26px; border-bottom: 1px solid var(--line); }
+.info-pop header h2 { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.info-pop header button { flex: none; width: 44px; height: 44px; font-size: 18px; border: 1px solid transparent; transition: border-color .3s; }
+.info-pop header button:hover, .info-pop header button:focus-visible { border-color: var(--fg); outline: none; }
+.info-pop-body { overflow: auto; overscroll-behavior: contain; padding: 22px 26px 30px; font-size: 14.5px; line-height: 1.65; color: #d6d6d6; }
+.info-pop-body:focus { outline: none; }
+.info-pop-body p + p, .info-pop-body table + p { margin-top: 12px; }
+.info-pop-body h2 { margin: 26px 0 6px; font-size: 15px; font-weight: 700; color: var(--fg); }
+.info-pop-body h2:first-child { margin-top: 0; }
+.info-pop-body table { width: 100%; border-collapse: collapse; }
+.info-pop-body th, .info-pop-body td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
+.info-pop-body td { padding-left: 16px; text-align: right; font-weight: 700; color: var(--fg); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .info-pop[open] { animation: none; } }
+
+/* ---------- shop: types inside a category (caps, belts, ties…) ---------- */
+.subs { padding: 16px 0 0; }
+.subs[hidden] { display: none; }
+.subs button { flex: none; color: var(--dim); }
+.subs button.on, .subs button:hover { color: var(--fg); }
+.subs button:focus-visible { outline: 1px solid var(--fg); outline-offset: 4px; }
+@media (max-width: 760px) { .subs { flex-wrap: wrap; gap: 0 22px; padding-top: 8px; font-size: 13px; } .subs button { padding: 10px 0; } }
+
+/* ---------- category names with their plain type (Topwear, Footwear…) ---------- */
+.shop-title small { display: block; margin-top: 6px; font-family: var(--f); font-size: 11px; font-weight: 500; letter-spacing: .06em; opacity: .7; }
+.panel .cap small { display: block; margin-top: 3px; font-size: .9em; opacity: .7; }
+#footCats a small { display: block; margin-top: 3px; font-size: .9em; font-weight: 400; opacity: .7; }
+@media (min-width: 761px) and (max-width: 1100px) { .shop-top { flex-wrap: wrap; gap: 14px 22px; } }
+@media (max-width: 760px) {
+  .cat-menu > span { display: none; } /* the menu needs the full width for the longer names */
+  .ring-label { bottom: 84px; } /* clear of the cart button */
+}

@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=82">
+<link rel="stylesheet" href="assets/css/style.css?v=88">
 </head>
 <body data-page="shop">
 <main class="shop">
@@ -29,9 +29,10 @@
   <header class="shop-top">
     <h1 class="shop-title"><a href="index.html" class="home-crow" aria-label="CORVO home"><img class="badge" id="shopBadge" src="assets/img/logos/corvo.png" alt=""></a><span id="shopTitle">Shop</span></h1>
     <div class="chips" id="views" role="group" aria-label="Sections"></div>
-    <label class="cat-menu"><span>Category</span><select id="catMenu"></select></label>
+    <label class="cat-menu"><span>Category</span><select id="catMenu" aria-label="Category"></select></label>
     <p class="shop-count"><b id="shopCount"></b></p>
   </header>
+  <div class="chips subs" id="subs" role="group" aria-label="Type" hidden></div>
   <div class="wall-wrap"><div class="wall" id="wall"></div></div>
 </main>
 
@@ -53,7 +54,7 @@
         <button class="btn solid" id="mAdd"><span class="split">Add to cart</span><span>+</span></button>
         <a class="btn" id="mWa" target="_blank" rel="noopener"><span class="split">Ask on WhatsApp</span><span>↗</span></a>
         <p class="m-how">Add to cart and check out; we confirm your order on WhatsApp. Want more photos, a video or details? Ask us on WhatsApp. One of one: first order gets it.</p>
-        <p class="m-how"><a href="about.html#size" style="text-decoration:underline">Size guide</a> · <a href="about.html#check" style="text-decoration:underline">How we check every piece</a></p>
+        <p class="m-how"><a href="about.html#size" style="text-decoration:underline">Size guide</a> · <a href="about.html#check" style="text-decoration:underline">How we check every piece</a> · <a href="terms.html" style="text-decoration:underline">Order terms</a></p>
       </div>
     </div>
   </div>
@@ -61,6 +62,6 @@
 <script src="assets/js/config.js?v=82"></script>
 <script>document.write('<script src="assets/js/products.js?t=' + Math.floor(Date.now() / 60000) + '"><\/script>');</script>
 <script src="assets/js/frame.js?v=3"></script>
-<script src="assets/js/main.js?v=84"></script>
+<script src="assets/js/main.js?v=95"></script>
 </body>
 </html>

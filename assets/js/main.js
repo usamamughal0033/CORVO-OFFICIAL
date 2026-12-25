@@ -69,6 +69,9 @@
   // ---------- search engines ----------
   // Each category and each piece gets its own title, description, address and Google product data.
   const SITE = "https://corvoofficial.com/";
+  // The plain word for each category, the same as on links.html, so CAGE or LACE needs no guessing.
+  const KIND = { cage: "Topwear", base: "Bottomwear", lace: "Footwear", essentials: "Accessories", ore: "Jewelry", relic: "Antiques" };
+  const catName = (c) => (KIND[c.slug] ? `${c.name} · ${KIND[c.slug]}` : c.name);
   const CAT_SEO = {
     cage: ["Thrift Shirts, Tees & Polos in Pakistan", "Shop one-of-one thrift shirts, tees, polos and jackets. Pre-loved branded tops, picked by hand and delivered across Pakistan."],
     base: ["Thrift Jeans, Cargos & Jorts in Pakistan", "Shop one-of-one thrift jeans, cargo pants and jorts: baggy, distressed and washed denim, picked by hand. Delivery across Pakistan."],
@@ -103,10 +106,10 @@
       itemCondition: "https://schema.org/UsedCondition", seller: { "@type": "Organization", name: "CORVO" } },
   });
 
-  // Opening the files directly (file://) makes Chrome reject URL updates; never let that break the page.
-  const setUrl = (u) => { try { history.replaceState(null, "", u); } catch (_) {} };
 
-  const waLink = (msg) => `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg)}`;
+  // Every ready-made message to CORVO ends with the terms link, so it is one tap away in the chat.
+  const TERMS = "\n\nPlease read the order terms: https://corvoofficial.com/terms.html";
+  const waLink = (msg) => `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(msg + TERMS)}`;
 
   const itemUrl = (p) => new URL(`shop.html?item=${p.id}`, location.href).href;
   const itemMessage = (p) =>
@@ -176,13 +179,64 @@
     setTimeout(() => (location.href = url.href), 420);
   });
 
+  // ---------- LAYERS (what the Back button closes) ----------
+  // A piece, the cart and the text pop-up open on top of the page. Each one is a step in the browser's
+  // history, so Back (and the cross) closes only the top one and the visitor stays where they were.
+  const layers = {}; // name -> { show(arg), hide() }
+  let stack = []; // open layers, bottom to top: [name, arg]
+  let goingBack = false; // stops a double tap on the cross from going back twice
+  const topLayer = () => (stack.length ? stack[stack.length - 1][0] : "");
+  // Opening the files directly (file://) makes Chrome reject URL updates; never let that break the page.
+  const setState = (how, state, url) => { try { history[how](state, "", url || location.href); return true; } catch (_) { return false; } };
+  const syncLayers = (next) => {
+    const old = stack;
+    let same = 0;
+    while (same < old.length && same < next.length && String(old[same]) === String(next[same])) same++;
+    stack = next;
+    for (let i = old.length - 1; i >= same; i--) layers[old[i][0]].hide();
+    for (let i = same; i < next.length; i++) layers[next[i][0]].show(next[i][1]);
+    document.documentElement.classList.toggle("lock", next.length > 0);
+  };
+  const openLayer = (name, arg, url) => {
+    const swap = topLayer() === name; // the same kind of layer changes its content instead of piling up
+    const next = [...(swap ? stack.slice(0, -1) : stack), [name, arg]];
+    setState(swap ? "replaceState" : "pushState", { stack: next, own: swap ? !!(history.state && history.state.own) : true }, url);
+    syncLayers(next);
+  };
+  const closeLayer = (name) => {
+    if (!stack.length || goingBack || (name && topLayer() !== name)) return;
+    if (history.state && history.state.own) {
+      goingBack = true;
+      setTimeout(() => (goingBack = false), 700);
+      history.back();
+      return;
+    }
+    // Opened straight from a link: there is no step to go back to, so just close it.
+    const u = new URL(location.href);
+    if (topLayer() === "item") u.searchParams.delete("item");
+    const next = stack.slice(0, -1);
+    setState("replaceState", { stack: next }, u);
+    syncLayers(next);
+  };
+  const savedLayers = (state) => ((state && state.stack) || []).filter(([name]) => layers[name]);
+  let onHistory = null; // the shop puts its list back here first
+  window.addEventListener("popstate", (e) => {
+    goingBack = false;
+    if (onHistory) onHistory(e.state);
+    syncLayers(savedLayers(e.state));
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && topLayer() !== "info") closeLayer(); });
+
   // ---------- CART (every page) ----------
   // One-of-one pieces, so the cart is just a list of product ids kept in this browser.
   const CART_KEY = "corvo-cart";
   const cart = {
-    ids: (() => {
-      try { return JSON.parse(localStorage.getItem(CART_KEY)) || []; } catch (_) { return []; }
-    })().filter((id) => PRODUCTS.some((p) => p.id === id && !p.sold)),
+    ids: [],
+    load() {
+      let ids = [];
+      try { ids = JSON.parse(localStorage.getItem(CART_KEY)) || []; } catch (_) {}
+      this.ids = ids.filter((id) => PRODUCTS.some((p) => p.id === id && !p.sold));
+    },
     items() { return this.ids.map((id) => PRODUCTS.find((p) => p.id === id)); },
     total() { return this.items().reduce((t, p) => t + p.price, 0); },
     has(id) { return this.ids.includes(id); },
@@ -194,6 +248,12 @@
     remove(id) { this.ids = this.ids.filter((x) => x !== id); this.save(); },
     clear() { this.ids = []; this.save(); },
   };
+  cart.load();
+  // Coming back to a page the browser kept, or changing the cart in another tab: read it again,
+  // so ordered or removed pieces don't reappear.
+  const reloadCart = () => { cart.load(); document.dispatchEvent(new CustomEvent("cart")); };
+  window.addEventListener("pageshow", (e) => e.persisted && reloadCart());
+  window.addEventListener("storage", (e) => { if (e.key === CART_KEY || e.key === null) reloadCart(); });
 
   const cartBtn = document.createElement("button");
   cartBtn.className = "cart-btn";
@@ -239,27 +299,83 @@
     $("#drawerCheckout").classList.toggle("disabled", !items.length);
     $("#drawerList").innerHTML = items.length ? items.map(cartLine).join("") : '<p class="drawer-empty">Your cart is empty.</p>';
   };
-  const openCart = () => {
-    drawer.hidden = false;
-    document.documentElement.classList.add("lock");
-    requestAnimationFrame(() => drawer.classList.add("open"));
+  let drawerTimer;
+  layers.cart = {
+    show() {
+      clearTimeout(drawerTimer);
+      drawer.hidden = false;
+      requestAnimationFrame(() => drawer.classList.toggle("open", stack.some(([name]) => name === "cart")));
+    },
+    hide() {
+      drawer.classList.remove("open");
+      drawerTimer = setTimeout(() => (drawer.hidden = true), 400);
+    },
   };
-  const closeCart = () => {
-    drawer.classList.remove("open");
-    if (!document.querySelector(".modal.open")) document.documentElement.classList.remove("lock");
-    setTimeout(() => (drawer.hidden = true), 400);
-  };
+  const openCart = () => openLayer("cart");
   const bump = () => { cartBtn.classList.remove("bump"); void cartBtn.offsetWidth; cartBtn.classList.add("bump"); };
   cartBtn.addEventListener("click", openCart);
   drawer.addEventListener("click", (e) => {
-    if (e.target.closest("[data-cart-close]")) closeCart();
+    if (e.target.closest("[data-cart-close]")) closeLayer("cart");
     const rm = e.target.closest("[data-remove]");
     if (rm) cart.remove(rm.dataset.remove);
     if (e.target.closest("#drawerCheckout.disabled")) e.preventDefault();
+    // The piece that is already open under the cart: just close the cart.
+    const a = e.target.closest(".line a");
+    if (a && stack.some(([name, id]) => name === "item" && a.href.endsWith(`item=${id}`))) { e.preventDefault(); closeLayer("cart"); }
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !drawer.hidden) closeCart(); });
   document.addEventListener("cart", renderCart);
   renderCart();
+
+  // ---------- INFO POP-UP ----------
+  // Size guide, checks and order terms open over the page, so nobody loses their place. The words
+  // come from about.html and terms.html, so they are written only once.
+  const INFO = {
+    "about.html#size": ["Size guide", "#size > :not(summary)"],
+    "about.html#check": ["How we check every piece", "#check > :not(summary)"],
+    "terms.html": ["Order terms", "main > h2, main > table, main > p:not(.lead):not(.foot)"],
+  };
+  const info = document.createElement("dialog");
+  info.className = "info-pop";
+  info.setAttribute("aria-labelledby", "infoTitle");
+  info.innerHTML = `
+    <div class="info-pop-in">
+      <header><h2 id="infoTitle"></h2><button type="button" aria-label="Close" data-info-close>✕</button></header>
+      <div class="info-pop-body" tabindex="-1"></div>
+    </div>`;
+  document.body.append(info);
+  layers.info = {
+    async show(key) {
+      const [title, pick] = INFO[key];
+      try {
+        const res = await fetch(key.split("#")[0]);
+        if (!res.ok) throw new Error(res.status);
+        const parts = new DOMParser().parseFromString(await res.text(), "text/html").querySelectorAll(pick);
+        if (!parts.length) throw new Error("no text");
+        if (topLayer() !== "info" || stack[stack.length - 1][1] !== key) return; // closed while loading
+        const body = info.querySelector(".info-pop-body");
+        info.querySelector("h2").textContent = title;
+        body.replaceChildren(...parts);
+        if (!info.open) info.showModal();
+        body.scrollTop = 0;
+      } catch (_) {
+        location.replace(key); // the full page still works if the pop-up can't
+      }
+    },
+    hide() { if (info.open) info.close(); },
+  };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    const key = a && a.getAttribute("href");
+    if (!key || !Object.hasOwn(INFO, key) || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    openLayer("info", key);
+  }, true); // before the page-fade handler above, which skips prevented clicks
+  // The dark area around the text, the cross, Escape and a phone's Back all close it.
+  info.addEventListener("click", (e) => { if (e.target === info || e.target.closest("[data-info-close]")) closeLayer("info"); });
+  info.addEventListener("cancel", (e) => { e.preventDefault(); closeLayer("info"); });
+  info.addEventListener("close", () => { if (!info.open) closeLayer("info"); });
+  // Escape closes only the pop-up, not the piece or cart under it.
+  info.addEventListener("keydown", (e) => { if (e.key === "Escape") e.stopPropagation(); });
 
   // ---------- HOME ----------
   if (page === "home") {
@@ -349,7 +465,7 @@
         : byNewest(PRODUCTS).filter((p) => p.cat === cat.slug && p.images.length).map((p) => p.images[0]);
       const cover = shots.length ? shots[Math.floor(i / CATS.length) % shots.length] : placeholder(cat.kw, seed, 500, 900);
       a.innerHTML = `${img(cover, cat.name, seed, "", picked ? (cat.coverFrames || {})[cover] || null : undefined)}
-        <span class="cap"><span>${cat.name}</span><span>${String(count).padStart(2, "0")} pcs</span></span>`;
+        <span class="cap"><span>${cat.name}${KIND[cat.slug] ? ` <small>${KIND[cat.slug]}</small>` : ""}</span><span>${String(count).padStart(2, "0")} pcs</span></span>`;
       ring.appendChild(a);
       panels.push({ el: a, cat, i });
     }
@@ -396,7 +512,7 @@
         lastFront = front.cat;
         const idx = CATS.indexOf(front.cat) + 1;
         label.innerHTML = `<span>${String(idx).padStart(2, "0")} / ${String(CATS.length).padStart(2, "0")}</span>
-          <img class="badge" src="${badge(front.cat.slug)}" alt=""><strong>${front.cat.name}</strong><span>${front.cat.tag}</span>`;
+          <img class="badge" src="${badge(front.cat.slug)}" alt=""><strong>${front.cat.name}</strong><span>${KIND[front.cat.slug] ? `${KIND[front.cat.slug]} · ` : ""}${front.cat.tag}</span>`;
       }
       requestAnimationFrame(frame);
     };
@@ -448,6 +564,16 @@
     views.querySelectorAll(".split").forEach(split);
     const catMenu = $("#catMenu");
 
+    // Types inside a category, found from the piece's name (or its Type field). The first match wins,
+    // so new uploads land in the right tab by themselves; anything else goes under More.
+    const SUBS = {
+      essentials: [["caps", "Caps", /\b(cap|hat|beanie)s?\b/i], ["belts", "Belts", /\bbelts?\b/i], ["ties", "Ties", /ties?\b/i],
+        ["socks", "Socks", /\bsocks?\b/i], ["sunglasses", "Sunglasses", /glasses\b/i], ["more", "More", /./]],
+    };
+    const subOf = (p) => SUBS[p.cat].find(([, , re]) => re.test(`${(p.details && p.details.type) || ""} ${p.name}`))[0];
+    let sub = SUBS[active] && SUBS[active].some(([key]) => key === params.get("t")) ? params.get("t") : "all";
+    const subsRow = $("#subs");
+
     const wall = $("#wall");
     // Title and description of the list that is open (category, New Arrivals or the whole shop).
     const listSeo = () => {
@@ -462,10 +588,15 @@
     };
     const render = () => {
       const all = inView(view);
-      const list = active === "all" ? all : all.filter((p) => p.cat === active);
+      const inCat = active === "all" ? all : all.filter((p) => p.cat === active);
+      const list = sub === "all" ? inCat : inCat.filter((p) => subOf(p) === sub);
       const cat = catBySlug(active);
+      const tabs = SUBS[active] ? SUBS[active].map(([key, name]) => [key, name, inCat.filter((p) => subOf(p) === key)]).filter(([, , l]) => l.length) : [];
+      subsRow.hidden = !tabs.length;
+      subsRow.innerHTML = tabs.length ? [["all", "All", inCat], ...tabs]
+        .map(([key, name, l]) => `<button type="button" data-t="${key}" class="${key === sub ? "on" : ""}" aria-pressed="${key === sub}">${name} <small>${forSale(l)}</small></button>`).join("") : "";
       $("#shopBadge").src = badge(cat ? cat.slug : "corvo");
-      $("#shopTitle").textContent = cat ? cat.name : "Shop";
+      $("#shopTitle").innerHTML = cat ? `${cat.name}${KIND[cat.slug] ? ` <small>${KIND[cat.slug]}</small>` : ""}` : "Shop";
       listSeo();
       $("#shopCount").textContent = `${String(forSale(list)).padStart(2, "0")} available`;
       views.querySelectorAll("button").forEach((b) => {
@@ -473,11 +604,11 @@
         b.setAttribute("aria-pressed", b.dataset.v === view);
       });
       catMenu.innerHTML = [{ slug: "all", name: "All categories" }, ...CATS]
-        .map((c) => `<option value="${c.slug}">${c.name} (${forSale(c.slug === "all" ? all : all.filter((p) => p.cat === c.slug))})</option>`).join("");
+        .map((c) => `<option value="${c.slug}">${catName(c)} (${forSale(c.slug === "all" ? all : all.filter((p) => p.cat === c.slug))})</option>`).join("");
       catMenu.value = active;
       wall.innerHTML = list.length ? byNewest(list).map(card).join("") : `
           <div class="wall-note">
-            <h2>${cat ? `No new arrivals in ${cat.name} right now` : "New pieces are on the way"}</h2>
+            <h2>${cat ? `No new arrivals in ${catName(cat)} right now` : "New pieces are on the way"}</h2>
             <p>We add one-of-one pieces as we find them. Follow <a href="${C.instagram}" target="_blank" rel="noopener">${C.instagramHandle}</a> to see them first.</p>
             <button type="button" class="btn solid" data-all><span>Shop the full collection</span><span>→</span></button>
           </div>`;
@@ -491,23 +622,45 @@
             ${p.sold ? "" : `<button class="quick-buy ${cart.has(p.id) ? "in" : ""}" data-add="${p.id}">${cart.has(p.id) ? "In cart ✓" : "Add to cart"}</button>`}
           </div>`;
 
+    // Every section, category and type is a step too, so Back returns to the list before it.
     const show = () => {
       const u = new URL(location.href);
       u.searchParams.delete("item");
       active === "all" ? u.searchParams.delete("c") : u.searchParams.set("c", active);
       view === "all" ? u.searchParams.delete("v") : u.searchParams.set("v", view);
-      setUrl(u);
+      sub === "all" ? u.searchParams.delete("t") : u.searchParams.set("t", sub);
+      if (u.href === location.href) return;
+      setState("replaceState", { ...history.state, y: scrollY });
+      setState("pushState", { stack: [] }, u);
       wall.classList.remove("in");
       setTimeout(render, 250);
+    };
+    onHistory = (state) => {
+      const q = new URLSearchParams(location.search);
+      const c = catBySlug(q.get("c")) ? q.get("c") : "all";
+      const v = q.get("v") === "new" ? "new" : "all";
+      const t = SUBS[c] && SUBS[c].some(([key]) => key === q.get("t")) ? q.get("t") : "all";
+      if (c === active && v === view && t === sub) return;
+      [active, view, sub] = [c, v, t];
+      render();
+      if (state && state.y != null) requestAnimationFrame(() => scrollTo(0, state.y));
     };
     views.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       view = b.dataset.v;
+      sub = "all";
       show();
     });
-    catMenu.addEventListener("change", () => { active = catMenu.value; show(); });
-    wall.addEventListener("click", (e) => { if (e.target.closest("[data-all]")) { view = "all"; show(); } });
+    catMenu.addEventListener("change", () => { active = catMenu.value; sub = "all"; show(); });
+    subsRow.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      sub = b.dataset.t;
+      subsRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      show();
+    });
+    wall.addEventListener("click", (e) => { if (e.target.closest("[data-all]")) { view = "all"; sub = "all"; show(); } });
     render();
 
     // The middle nav glides into whichever gap between rows is nearest the centre of the screen,
@@ -524,7 +677,7 @@
       });
       if (rows.length) {
         rows.sort((a, b) => a.top - b.top);
-        const gaps = [($(".shop-top").getBoundingClientRect().bottom + rows[0].top) / 2];
+        const gaps = [((subsRow.hidden ? $(".shop-top") : subsRow).getBoundingClientRect().bottom + rows[0].top) / 2];
         for (let i = 0; i < rows.length - 1; i++) gaps.push((rows[i].bottom + rows[i + 1].top) / 2);
         gaps.push(rows[rows.length - 1].bottom + 40);
         const mid = innerHeight / 2;
@@ -539,9 +692,16 @@
 
     // Modal
     const modal = $("#modal");
+    let modalTimer;
     const open = (id) => {
+      const u = new URL(location.href);
+      u.searchParams.set("item", id);
+      openLayer("item", id, u);
+    };
+    const showItem = (id) => {
       const p = PRODUCTS.find((x) => x.id === id);
       if (!p) return;
+      clearTimeout(modalTimer);
       const imgs = imagesFor(p);
       const cat = catBySlug(p.cat);
       const seed = hash(p.id);
@@ -549,7 +709,7 @@
       $("#mThumbs").innerHTML = imgs
         .map((s, i) => `<button class="${i === 0 ? "on" : ""}" data-src="${s}">${img(s, "", seed + i + 1)}</button>`)
         .join("");
-      $("#mCat").textContent = `${cat.name} — ${p.id}`;
+      $("#mCat").textContent = `${catName(cat)} — ${p.id}`;
       $("#mName").textContent = p.name;
       $("#mPrice").textContent = p.sold ? "Sold out" : price(p.price);
       // Detail rows come from the category's fields (Waist for bottoms, Metal for jewelry, …); empty ones are left out.
@@ -566,11 +726,8 @@
       wa.querySelector(".split").textContent = p.sold ? "Ask for similar on WhatsApp" : "Ask on WhatsApp";
       split(wa.querySelector(".split"));
       modal.hidden = false;
-      document.documentElement.classList.add("lock");
-      requestAnimationFrame(() => modal.classList.add("open"));
-      const u = new URL(location.href);
-      u.searchParams.set("item", p.id);
-      setUrl(u);
+      modal.querySelector(".modal-box").scrollTop = 0;
+      requestAnimationFrame(() => modal.classList.toggle("open", stack.some(([name]) => name === "item")));
       const first = imagesFor(p)[0];
       seo({ title: `${p.name} | CORVO`, path: `shop.html?item=${p.id}`, image: first.startsWith("http") ? "" : SITE + first, data: productData(p, cat),
         desc: `${p.name}: one-of-one thrift piece from ${cat.name}. ${p.sold ? "Sold. Ask us for similar pieces." : "Order online at CORVO."} Delivery across Pakistan.` });
@@ -584,7 +741,7 @@
       $("#mAdd span:last-child").textContent = inCart ? "→" : "+";
     };
     $("#mAdd").addEventListener("click", () => {
-      if (cart.has(modal.dataset.id)) { close(); openCart(); return; }
+      if (cart.has(modal.dataset.id)) { openCart(); return; } // opens over the piece; Back returns to it
       cart.add(modal.dataset.id);
       bump();
     });
@@ -597,14 +754,13 @@
       });
       if (modal.dataset.id) syncAdd();
     });
-    const close = () => {
-      modal.classList.remove("open");
-      document.documentElement.classList.remove("lock");
-      setTimeout(() => (modal.hidden = true), 400);
-      const u = new URL(location.href);
-      u.searchParams.delete("item");
-      setUrl(u);
-      listSeo();
+    layers.item = {
+      show: showItem,
+      hide() {
+        modal.classList.remove("open");
+        modalTimer = setTimeout(() => (modal.hidden = true), 400);
+        listSeo();
+      },
     };
 
     wall.addEventListener("click", (e) => {
@@ -627,15 +783,15 @@
       $("#mThumbs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
       $("#mMain").innerHTML = img(b.dataset.src, esc($("#mName").textContent), 0);
     });
-    modal.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) close(); });
+    modal.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeLayer("item"); });
 
     // Shareable item links: shop.html?item=SH-001
-    const deep = params.get("item");
-    if (deep) {
-      const p = PRODUCTS.find((x) => x.id === deep);
-      if (p && active === "all") { active = p.cat; render(); }
-      setTimeout(() => open(deep), 300);
+    const deep = PRODUCTS.find((p) => p.id === params.get("item"));
+    if (deep && !savedLayers(history.state).length) {
+      const u = new URL(location.href);
+      if (active === "all") { active = deep.cat; u.searchParams.set("c", active); render(); }
+      setState("replaceState", { stack: [["item", deep.id]] }, u);
+      setTimeout(() => { if (!stack.length) syncLayers([["item", deep.id]]); }, 300);
     }
   }
 
@@ -677,7 +833,19 @@
     document.addEventListener("cart", showSummary);
     form.city.addEventListener("input", showSummary);
     form.city.addEventListener("change", showSummary);
+    // The thank-you page is kept with this step, so coming back from WhatsApp shows it again.
+    const showDone = ({ no, email, wa }) => {
+      $("#coGrid").hidden = true;
+      $("#coEmpty").hidden = true;
+      $("#coDone").hidden = false;
+      $("#coDoneText").textContent = `Your order ${no} has been received. One last step: WhatsApp opens with your order already written. Tap Send there to confirm it.`;
+      $("#coStepEmail").textContent = `Confirmation sent to ${email}`;
+      $("#coStepEmail").className = "done";
+      $("#coDoneWa").href = wa;
+    };
+    if (history.state && history.state.done && !cart.items().length) showDone(history.state.done);
     showSummary();
+    window.addEventListener("pageshow", showSummary); // the browser may fill the city in again after Back
     $("#coWa").href = waLink("Hi CORVO! I have a question before I order.");
 
     const itemLine = (p) => `${p.name} (${p.id})${p.size ? ` — ${p.size}` : ""} — ${price(p.price)}`;
@@ -704,11 +872,11 @@
       `Hi ${d.name},\n\nThank you for your order with CORVO! Here are your order details.\n\n` +
       `Order: ${no}\n${itemList(items)}\n${total}\nDelivering to: ${d.address}, ${d.city}\n\n` +
       `What happens next:\n` +
-      `1. We'll message you on WhatsApp (${d.phone}). Reply to confirm your order.\n` +
+      `1. Confirm your order on WhatsApp with the link below, if you haven't yet.\n` +
       `2. We'll share the payment details on WhatsApp. Send us a screenshot once you've paid.\n` +
       `3. We verify your payment and ship the same day, or the next day at the latest. You get a PostEx tracking number.\n\n` +
       `Order terms: https://corvoofficial.com/terms.html\n\n` +
-      `Want to confirm right away? Message us on WhatsApp: ${C.whatsappDisplay}\n` +
+      `Confirm on WhatsApp: ${C.whatsappDisplay}\n` +
       `${waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it.`)}\n\n` +
       `Thank you for choosing pre-loved.\nTeam CORVO\n${C.instagramHandle}`;
 
@@ -766,15 +934,16 @@
         });
         const out = await res.json().catch(() => ({}));
         if (!res.ok || String(out.success) !== "true") throw new Error(out.message || res.status);
+        const wa = waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it. ✅\n\n${text}`);
         cart.clear();
-        $("#coGrid").hidden = true;
-        $("#coEmpty").hidden = true;
-        $("#coDone").hidden = false;
-        $("#coDoneText").textContent = `Your order ${no} has been received. We'll message you on WhatsApp at ${d.phone} to confirm it. You can also confirm right now.`;
-        $("#coStepEmail").textContent = `Confirmation sent to ${d.email}`;
-        $("#coStepEmail").className = "done";
-        $("#coDoneWa").href = waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it. ✅\n\n${text}`);
+        const done = { no, email: d.email, wa };
+        setState("replaceState", { ...history.state, done });
+        showDone(done);
         scrollTo(0, 0);
+        // Open WhatsApp with the full order. If the browser blocks the new tab, use this one.
+        const tab = window.open(wa, "_blank");
+        if (tab) tab.opener = null;
+        else location.href = wa;
       } catch (e) {
         // FormSubmit refuses pages opened straight from disk, and holds the first order until the store activates it.
         const why = location.protocol === "file:"
@@ -798,7 +967,7 @@
     document.querySelectorAll(".mail-text").forEach((el) => (el.textContent = C.email));
     document.querySelectorAll("[data-ig]").forEach((a) => (a.href = C.instagram));
     document.querySelectorAll(".year").forEach((el) => (el.textContent = new Date().getFullYear()));
-    $("#footCats").innerHTML = CATS.map((c) => `<a href="shop.html?c=${c.slug}"><img class="badge" src="${badge(c.slug)}" alt="">${c.name}</a>`).join("");
+    $("#footCats").innerHTML = CATS.map((c) => `<a href="shop.html?c=${c.slug}"><img class="badge" src="${badge(c.slug)}" alt=""><span>${c.name}${KIND[c.slug] ? ` <small>${KIND[c.slug]}</small>` : ""}</span></a>`).join("");
     document.querySelectorAll('.foot-cols a[href^="#"]').forEach((a) =>
       a.addEventListener("click", () => {
         const d = document.querySelector(a.getAttribute("href"));
@@ -819,6 +988,10 @@
     $("#mailText").textContent = C.email;
     $("#igText").textContent = C.instagramHandle;
   }
+
+  // After a refresh, or Back from another page, open again what was open.
+  const reopen = savedLayers(history.state);
+  if (reopen.length && !stack.length) syncLayers(reopen);
 
   // Footer contacts wherever present.
   document.querySelectorAll("[data-wa]").forEach((a) => (a.href = waLink("Hi CORVO! 👋")));

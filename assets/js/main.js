@@ -871,15 +871,22 @@
     // Sends one email through FormSubmit to the store (see orderEmail in config.js); `_cc` copies the customer in.
     // Its _autoresponse field does not work for forms sent from a script, so the customer's email is a copy.
     // keepalive lets it finish while the phone switches to WhatsApp.
-    const sendCopy = async (fields) => {
-      const res = await fetch(`https://formsubmit.co/ajax/${C.orderEmail}`, {
-        method: "POST",
-        keepalive: true,
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(fields),
-      });
-      const out = await res.json().catch(() => ({}));
-      if (!res.ok || String(out.success) !== "true") throw new Error(out.message || res.status);
+    // A dropped connection or a refusal is tried again, up to 4 times in all.
+    const sendCopy = async (fields, waits = [2000, 6000, 15000]) => {
+      try {
+        const res = await fetch(`https://formsubmit.co/ajax/${C.orderEmail}`, {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(fields),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok || String(out.success) !== "true") throw new Error(out.message || res.status);
+      } catch (e) {
+        if (!waits.length) throw e;
+        await new Promise((r) => setTimeout(r, waits[0]));
+        return sendCopy(fields, waits.slice(1));
+      }
     };
 
     form.addEventListener("submit", (e) => {

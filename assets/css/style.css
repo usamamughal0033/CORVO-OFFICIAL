@@ -444,6 +444,8 @@ button.btn { width: 100%; text-align: left; }
 .co-radio { flex-direction: row !important; align-items: center; gap: 10px !important; font-size: 13px !important; }
 .co-radio input { accent-color: #fff; width: 16px; height: 16px; }
 .co-next { padding: 16px 18px; border: 1px solid var(--line); background: rgba(255,255,255,.03); }
+.co-terms { margin-top: 12px; font-size: 13px; text-transform: none; font-stretch: 100%; }
+.co-terms a, .m-how a { text-decoration: underline; }
 .co-next h3 { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; margin-bottom: 10px; }
 .co-next ol, .co-steps { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; text-transform: none; font-stretch: 100%; }
 .co-steps { list-style: none; padding: 0; gap: 10px; }

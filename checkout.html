@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css?v=81">
+<link rel="stylesheet" href="assets/css/style.css?v=82">
 </head>
 <body data-page="checkout">
 <main class="checkout">
@@ -23,7 +23,7 @@
       <div class="co-items" id="coItems"></div>
       <dl class="co-totals">
         <dt>Subtotal</dt><dd id="coSubtotal"></dd>
-        <dt>Delivery</dt><dd>Shared on WhatsApp</dd>
+        <dt>Delivery</dt><dd id="coDelivery"></dd>
         <dt class="co-total">Total</dt><dd class="co-total" id="coTotal"></dd>
       </dl>
     </section>
@@ -42,9 +42,10 @@
         <ol>
           <li>You get an order confirmation by email.</li>
           <li>We message you on WhatsApp. Reply to confirm your order.</li>
-          <li>We share the payment details there. Send us a screenshot once paid.</li>
-          <li>We verify it, confirm your order and tell you the delivery time.</li>
+          <li>We share the payment details there. No cash on delivery. Send us a screenshot once paid.</li>
+          <li>We verify it and ship the same day, or the next day at the latest. You get a PostEx tracking number.</li>
         </ol>
+        <p class="co-terms"><a href="terms.html" target="_blank">Read our order terms</a></p>
       </div>
 
       <p class="co-error" id="coError" hidden></p>
@@ -62,7 +63,7 @@
       <li id="coStepEmail"></li>
       <li>Confirm your order on WhatsApp</li>
       <li>Send payment and share the screenshot</li>
-      <li>We verify and confirm your delivery time</li>
+      <li>We verify, ship and send your tracking number</li>
     </ol>
     <div class="co-done-actions">
       <a class="btn solid" id="coDoneWa" target="_blank" rel="noopener"><span>Confirm on WhatsApp now</span><span>↗</span></a>
@@ -75,9 +76,9 @@
     <a class="btn solid" href="shop.html"><span>Shop the full collection</span><span>→</span></a>
   </section>
 </main>
-<script src="assets/js/config.js?v=81"></script>
+<script src="assets/js/config.js?v=82"></script>
 <script>document.write('<script src="assets/js/products.js?t=' + Math.floor(Date.now() / 60000) + '"><\/script>');</script>
 <script src="assets/js/frame.js?v=3"></script>
-<script src="assets/js/main.js?v=83"></script>
+<script src="assets/js/main.js?v=84"></script>
 </body>
 </html>

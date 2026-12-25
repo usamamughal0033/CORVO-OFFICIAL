@@ -212,7 +212,7 @@
       <div class="drawer-list" id="drawerList"></div>
       <footer class="drawer-foot">
         <p class="drawer-total"><span>Subtotal</span><b id="drawerTotal"></b></p>
-        <p class="m-how">No payment on the website. After you order, we confirm on WhatsApp and share payment and delivery details.</p>
+        <p class="m-how">No payment on the website. After you order, we confirm on WhatsApp and share the payment details. Free delivery in Lahore, and across Pakistan from ${price(C.delivery.freeFrom)}. No cash on delivery. <a href="terms.html">Order terms</a></p>
         <a class="btn solid" href="checkout.html" id="drawerCheckout"><span>Checkout</span><span>→</span></a>
         <button class="btn" data-cart-close><span>Continue shopping</span><span>←</span></button>
       </footer>
@@ -654,27 +654,36 @@
   // ---------- CHECKOUT ----------
   if (page === "checkout") {
     const form = $("#coForm");
+    // Delivery charge for a city: 0 is free, null means it depends on a city that is not typed yet.
+    const fee = (city) => {
+      if (cart.total() >= C.delivery.freeFrom || /lah?or|\blhr\b|لاہور/i.test(city)) return 0;
+      return city ? C.delivery.charge : null;
+    };
     const showSummary = () => {
       const items = cart.items();
+      const f = fee(form.city.value.trim());
       $("#coGrid").hidden = !items.length;
       $("#coEmpty").hidden = !!items.length || !$("#coDone").hidden;
       $("#coItems").innerHTML = items.map(cartLine).join("");
       $("#coSubtotal").textContent = price(cart.total());
-      $("#coTotal").textContent = price(cart.total());
-      $("#coPlaceTotal").textContent = price(cart.total());
+      $("#coDelivery").textContent = f === null ? `Free in ${C.delivery.freeCity}, ${price(C.delivery.charge)} elsewhere` : f ? price(f) : "Free";
+      $("#coTotal").textContent = price(cart.total() + (f || 0));
+      $("#coPlaceTotal").textContent = price(cart.total() + (f || 0));
     };
     $("#coItems").addEventListener("click", (e) => {
       const rm = e.target.closest("[data-remove]");
       if (rm) cart.remove(rm.dataset.remove);
     });
     document.addEventListener("cart", showSummary);
+    form.city.addEventListener("input", showSummary);
+    form.city.addEventListener("change", showSummary);
     showSummary();
     $("#coWa").href = waLink("Hi CORVO! I have a question before I order.");
 
     const itemLine = (p) => `${p.name} (${p.id})${p.size ? ` — ${p.size}` : ""} — ${price(p.price)}`;
     const itemList = (items) => items.map((p) => `• ${itemLine(p)}`).join("\n");
     const orderText = (no, d, items, total) =>
-      `Order ${no}\n${itemList(items)}\nTotal: ${total} + delivery\n\n` +
+      `Order ${no}\n${itemList(items)}\n${total}\n\n` +
       `Name: ${d.name}\nWhatsApp: ${d.phone}\nEmail: ${d.email}\nCity: ${d.city}\nAddress: ${d.address}` +
       (d.note ? `\nNote: ${d.note}` : "");
     // 03XX XXXXXXX → 923XXXXXXXXX for wa.me links.
@@ -688,16 +697,17 @@
     // store a one-tap link that opens this message in a chat with the customer.
     const confirmRequest = (no, d, items, total) =>
       `Assalam o Alaikum ${d.name}! 👋\n\nThank you for shopping with *CORVO*. We've received your order *${no}*:\n\n` +
-      `${itemList(items)}\n\n*Total:* ${total} + delivery\n*Delivery to:* ${d.address}, ${d.city}\n\n` +
-      `Please reply *YES* to confirm your order and we'll share the payment details with you.\n\n— Team CORVO`;
+      `${itemList(items)}\n\n${total}\n*Delivery to:* ${d.address}, ${d.city}\n\n` +
+      `Payment is in advance, no cash on delivery. We ship with PostEx and send you the tracking number.\nOrder terms: https://corvoofficial.com/terms.html\n\nPlease reply *YES* to confirm your order and we'll share the payment details with you.\n\n— Team CORVO`;
     // Sent to the customer's inbox by FormSubmit as soon as the order is placed.
     const customerEmail = (no, d, items, total) =>
       `Hi ${d.name},\n\nThank you for your order with CORVO! Here are your order details.\n\n` +
-      `Order: ${no}\n${itemList(items)}\nTotal: ${total} + delivery\nDelivering to: ${d.address}, ${d.city}\n\n` +
+      `Order: ${no}\n${itemList(items)}\n${total}\nDelivering to: ${d.address}, ${d.city}\n\n` +
       `What happens next:\n` +
       `1. We'll message you on WhatsApp (${d.phone}). Reply to confirm your order.\n` +
       `2. We'll share the payment details on WhatsApp. Send us a screenshot once you've paid.\n` +
-      `3. We verify your payment, confirm your order and share the delivery time.\n\n` +
+      `3. We verify your payment and ship the same day, or the next day at the latest. You get a PostEx tracking number.\n\n` +
+      `Order terms: https://corvoofficial.com/terms.html\n\n` +
       `Want to confirm right away? Message us on WhatsApp: ${C.whatsappDisplay}\n` +
       `${waLink(`Hi CORVO! I placed order ${no} on the website and I'd like to confirm it.`)}\n\n` +
       `Thank you for choosing pre-loved.\nTeam CORVO\n${C.instagramHandle}`;
@@ -723,8 +733,10 @@
       const items = cart.items();
       if (!items.length) return showSummary();
       const no = `CRV-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-      const total = price(cart.total());
-      const text = orderText(no, d, items, total);
+      const f = fee(d.city) || 0;
+      const total = price(cart.total() + f);
+      const totals = `Subtotal: ${price(cart.total())}\nDelivery: ${f ? price(f) : "Free"}\nTotal: ${total}`;
+      const text = orderText(no, d, items, totals);
       const btn = $("#coPlace");
       btn.disabled = true;
       btn.firstElementChild.textContent = "Placing order…";
@@ -738,11 +750,12 @@
             _template: "table",
             _captcha: "false",
             _replyto: d.email,
-            _autoresponse: customerEmail(no, d, items, total),
+            _autoresponse: customerEmail(no, d, items, totals),
             Order: no,
-            "Step 1 — ask customer to confirm (tap to open WhatsApp)": `https://wa.me/${waNumber(d.phone)}?text=${encodeURIComponent(confirmRequest(no, d, items, total))}`,
+            "Step 1 — ask customer to confirm (tap to open WhatsApp)": `https://wa.me/${waNumber(d.phone)}?text=${encodeURIComponent(confirmRequest(no, d, items, totals))}`,
             Items: items.map(itemLine).join(" | "),
-            Total: `${total} + delivery`,
+            Delivery: f ? price(f) : "Free",
+            Total: total,
             Name: d.name,
             WhatsApp: d.phone,
             email: d.email,
